@@ -8,6 +8,8 @@ import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
 import { getLowStockTransferContext } from "@/lib/low-stock-transfer-context"
 import { consumeNeedLinks } from "@/lib/need-action-link"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
+import { transferApiError } from "@/lib/transfer-api-error"
 
 function isTransferStatus(value: string): value is TransferStatus {
   return Object.values(TransferStatus).includes(value as TransferStatus)
@@ -194,43 +196,46 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const transfer = await prisma.$transaction(async (tx) => {
-    const tr = await tx.stockTransfer.create({
-      data: {
-        organizationId: user.organizationId,
-        fromLocationId,
-        toLocationId,
-        notes,
-        status: "PENDING",
-        createdById: user.id,
-        items: {
-          create: items.map((i) => ({
-            itemId: i.itemId,
-            quantity: i.quantity,
-          })),
+  try {
+    const transfer = await prisma.$transaction(async (tx) => {
+      const tr = await tx.stockTransfer.create({
+        data: {
+          organizationId: user.organizationId,
+          fromLocationId,
+          toLocationId,
+          notes,
+          status: "PENDING",
+          createdById: user.id,
+          items: {
+            create: items.map((i) => ({
+              itemId: i.itemId,
+              quantity: i.quantity,
+            })),
+          },
         },
-      },
-      include: { items: true },
-    })
+        include: { items: true },
+      })
 
-    if (lowStockAlertIds.length > 0) {
-      for (const item of items) {
-        await consumeNeedLinks(tx, user.organizationId, user.id, item.itemId, toLocationId, tr.id)
+      if (lowStockAlertIds.length > 0) {
+        for (const item of items) {
+          await consumeNeedLinks(tx, user.organizationId, user.id, item.itemId, toLocationId, tr.id)
+        }
       }
-    }
 
-    return tr
-  })
+      await tx.auditLog.create({
+        data: {
+          organizationId: user.organizationId,
+          userId: user.id,
+          action: "REQUEST_TRANSFER_APPROVAL",
+          entity: "StockTransfer",
+          entityId: tr.id,
+        },
+      })
+      return tr
+    }, STOCK_TRANSACTION_OPTIONS)
 
-  await prisma.auditLog.create({
-    data: {
-      organizationId: user.organizationId,
-      userId: user.id,
-      action: "REQUEST_TRANSFER_APPROVAL",
-      entity: "StockTransfer",
-      entityId: transfer.id,
-    },
-  })
-
-  return ok(transfer, 201)
+    return ok(transfer, 201)
+  } catch (error) {
+    return transferApiError(error)
+  }
 }

@@ -5,6 +5,7 @@ import { denyUnlessCanEdit } from "@/lib/feature-access"
 import { canAccessLocation } from "@/lib/location-access"
 import { StockError } from "@/lib/stock-ledger"
 import { dispatchTransfer } from "@/lib/transfer-flow"
+import { transferApiError } from "@/lib/transfer-api-error"
 
 /**
  * Memberangkatkan transfer yang sudah disetujui.
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await dispatchTransfer(user, id)
   } catch (error) {
     if (error instanceof StockError) return err(error.message, 409)
-    throw error
+    return transferApiError(error)
   }
 
   return ok({ message: "Transfer dikirim dan stok gudang berkurang" })

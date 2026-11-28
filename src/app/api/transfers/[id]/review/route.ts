@@ -7,6 +7,7 @@ import { StockError } from "@/lib/stock-ledger"
 import { approveTransfer, cancelApprovedTransfer, extendTransferReservation, rejectTransfer } from "@/lib/transfer-flow"
 import { parseTransferQuantity } from "@/lib/transfer-quantity"
 import { convertToBase, UnitError } from "@/lib/unit-conversion"
+import { transferApiError } from "@/lib/transfer-api-error"
 
 // Alur transfer:
 //   approve → APPROVED: stok gudang DIRESERVASI (belum berkurang)
@@ -94,7 +95,7 @@ export async function POST(
     else await rejectTransfer(user, id, notes)
   } catch (error) {
     if (error instanceof StockError) return err(error.message, 409)
-    throw error
+    return transferApiError(error)
   }
 
   if (action === "extend") return ok({ message: "Tenggat reservasi diperpanjang" })

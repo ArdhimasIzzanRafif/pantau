@@ -11,6 +11,8 @@ import { consumeNeedLinks, NeedLinkExpired, requireUnusedNeedLink } from "@/lib/
 import { isiKebutuhanBanyakBahan } from "@/lib/outlet-replenishment"
 import { enqueueWarehouseNotification } from "@/lib/replenishment"
 import { scheduleOutboxDelivery } from "@/lib/whatsapp-outbox"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
+import { transferApiError } from "@/lib/transfer-api-error"
 
 // PIC outlet mengisi jumlah kebutuhan. Gudang baru menentukan jumlah kirim
 // ketika meninjau transfer PENDING yang dibuat dari formulir ini.
@@ -236,7 +238,7 @@ export async function GET(req: NextRequest) {
         sourceQuantity: transfer.status === "PENDING" ? Number(balances.find((balance) => balance.locationId === transfer.fromLocationId && balance.itemId === item.itemId)?.quantity ?? 0) : null,
       })) })),
     }
-  }, { isolationLevel: "RepeatableRead" })
+  }, { ...STOCK_TRANSACTION_OPTIONS, isolationLevel: "RepeatableRead" })
   return ok(result)
 }
 
@@ -258,19 +260,23 @@ export async function POST(req: NextRequest) {
     })
     if (!outlet?.fulfillmentWarehouseId) return err("Outlet belum memiliki gudang pemenuhan")
     if (!(await canAccessLocation(user, outlet.fulfillmentWarehouseId))) return err("Tidak ada akses ke gudang pemasok outlet ini", 403)
-    const dibuat = await prisma.$transaction((tx) => continueOutstandingNeeds(tx, {
-      organizationId: user.organizationId,
-      warehouseId: outlet.fulfillmentWarehouseId!,
-      outletId: locationId,
-      itemId,
-      userId: user.id,
-    }))
-    if (dibuat.length === 0) return err("Stok gudang belum tersedia atau pengiriman lanjutan sudah aktif. Muat ulang daftar.", 409)
-    return ok({
-      transferIds: dibuat.map((row) => row.transferId),
-      quantity: dibuat.reduce((total, row) => total + row.quantity, 0),
-      message: "Pengiriman lanjutan dibuat. Tinjau jumlahnya, lalu setujui dan kirim dari kartu transfer.",
-    })
+    try {
+      const dibuat = await prisma.$transaction((tx) => continueOutstandingNeeds(tx, {
+        organizationId: user.organizationId,
+        warehouseId: outlet.fulfillmentWarehouseId!,
+        outletId: locationId,
+        itemId,
+        userId: user.id,
+      }), STOCK_TRANSACTION_OPTIONS)
+      if (dibuat.length === 0) return err("Stok gudang belum tersedia atau pengiriman lanjutan sudah aktif. Muat ulang daftar.", 409)
+      return ok({
+        transferIds: dibuat.map((row) => row.transferId),
+        quantity: dibuat.reduce((total, row) => total + row.quantity, 0),
+        message: "Pengiriman lanjutan dibuat. Tinjau jumlahnya, lalu setujui dan kirim dari kartu transfer.",
+      })
+    } catch (error) {
+      return transferApiError(error)
+    }
   }
 
   if (!outletNeedRoles.includes(user.role)) return err("Hanya penanggung jawab outlet yang dapat mengisi kebutuhan outlet", 403)
@@ -374,7 +380,7 @@ export async function POST(req: NextRequest) {
       await consumeNeedLinks(tx, user.organizationId, user.id, itemId, locationId, transfer.id)
       const notificationQueued = await enqueueWarehouseNotification(tx, transfer.id, user.organizationId)
       return { id: transfer.id, requested: true, notificationQueued }
-    })
+    }, STOCK_TRANSACTION_OPTIONS)
     if (result.notificationQueued) scheduleOutboxDelivery()
     return ok(result, 201)
   } catch (error) {
@@ -384,8 +390,7 @@ export async function POST(req: NextRequest) {
       return err("Layanan kebutuhan belum siap. Silakan coba lagi setelah server diperbarui.", 500)
     }
     if (error instanceof Error && !("code" in error)) return err(error.message, 409)
-    console.error("Outlet replenishment request failed", error)
-    return err("Gagal menyimpan permintaan outlet", 500)
+    return transferApiError(error)
   }
 }
 
@@ -399,7 +404,6 @@ async function simpanBanyakBahan(user: Pengguna, body: Record<string, unknown>) 
   } catch (error) {
     if (error instanceof NeedLinkExpired) return err(error.message, 410)
     if (error instanceof Error && !("code" in error)) return err(error.message, 409)
-    console.error("Outlet replenishment (banyak bahan) failed", error)
-    return err("Gagal menyimpan permintaan outlet", 500)
+    return transferApiError(error)
   }
 }

@@ -60,16 +60,8 @@ type ReviewModal = {
   transfer: Transfer
   action: "approve" | "reject"
 }
-type ReviewConditionItem = {
-  id: string
-  name: string
-  unit: string
-  sentQty: number
-  damagedQty: string
-  missingQty: string
-}
 type Row = { itemId: string; qty: string; inputUnit: "base" | "pack" }
-type TransferTab = "shipping" | "history"
+type TransferTab = "needs" | "shipping" | "history"
 type LowStockTransferContext = {
   outlet: { id: string; name: string }
   warehouse: { id: string; name: string }
@@ -117,7 +109,6 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
-  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({})
   const listRef = useRef<HTMLElement>(null)
   const [locations, setLocations] = useState<Location[]>([])
   const [inventoryItems, setInventoryItems] = useState<Item[]>([])
@@ -152,7 +143,6 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
   const [rejectError, setRejectError] = useState("")
   const [reviewingId, setReviewingId] = useState<string | null>(null)
   const [reviewModal, setReviewModal] = useState<ReviewModal | null>(null)
-  const [reviewConditions, setReviewConditions] = useState<ReviewConditionItem[]>([])
   const [reviewNotes, setReviewNotes] = useState("")
   const [dispatchQuantities, setDispatchQuantities] = useState<Record<string, string>>({})
   const [dispatchUnits, setDispatchUnits] = useState<Record<string, "base" | "pack">>({})
@@ -197,8 +187,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
   const activeTab = selectedTab ?? "shipping"
   const [needsRefresh, setNeedsRefresh] = useState(0)
   const [shippingNeeds, setShippingNeeds] = useState<Need[]>([])
-  const [shippingOrder, setShippingOrder] = useState<Array<{ kind: "need" | "transfer"; id: string; itemId: string | null; locationId: string | null }>>([])
-  const [shippingTotal, setShippingTotal] = useState(0)
+  const [listTotal, setListTotal] = useState(0)
   // Catatan: getEffectivePermissions() selalu memberi Supervisor TRANSFER=EDIT,
   // jadi pengaturan "Lihat" pada fitur ini hanya berlaku untuk Admin Gudang.
   const canEditTransfer = useCanEdit("TRANSFER")
@@ -213,23 +202,24 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
     if (!silent) setLoading(true)
     const p = new URLSearchParams({ page: String(nextPage), perPage: "5" })
     p.set("status", activeTab === "shipping" ? "PENDING,APPROVED,SENT" : "RECEIVED,REJECTED")
-    if (filterLocation) p.set("locationId", filterLocation)
-    if (filterFrom) p.set("from", filterFrom)
-    if (filterTo) p.set("to", filterTo)
+    if (activeTab === "history") {
+      if (filterLocation) p.set("locationId", filterLocation)
+      if (filterFrom) p.set("from", filterFrom)
+      if (filterTo) p.set("to", filterTo)
+    }
     try {
-      const res = await fetch(activeTab === "shipping" ? `/api/replenishment?feed=true&page=${nextPage}` : `/api/transfers?${p}`)
+      const endpoint = activeTab === "needs"
+        ? `/api/replenishment?unsubmitted=true&page=${nextPage}`
+        : `/api/transfers?${p}`
+      const res = await fetch(endpoint, { cache: "no-store" })
       if (!res.ok) throw new Error("Gagal memuat transfer")
       const data = await res.json()
       if (sequence !== fetchSequence.current) return
-      setTransfers(activeTab === "shipping" ? data.transfers : data.items)
-      if (activeTab === "shipping") {
-        setShippingNeeds(data.items)
-        setShippingOrder(data.order)
-        setShippingTotal(data.total)
-      }
+      setTransfers(activeTab === "needs" ? [] : data.items)
+      setShippingNeeds(activeTab === "needs" ? data.items : [])
+      setListTotal(data.total)
       setPage(data.page)
       setPages(data.pages)
-      setStatusCounts(data.statusCounts ?? {})
     } catch {
       if (sequence === fetchSequence.current) setError("Daftar transfer belum dapat dimuat. Coba buka tab kembali.")
     } finally { if (sequence === fetchSequence.current) setLoading(false) }
@@ -360,6 +350,10 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       deepLinkHandled.current = true
       return
     }
+    if (query.has("outletId") && (query.has("itemId") || query.has("alertIds"))) {
+      const timer = window.setTimeout(() => { deepLinkHandled.current = true; setSelectedTab("needs") }, 0)
+      return () => window.clearTimeout(timer)
+    }
     if (query.get("new") === "1" || query.has("lowStock")) {
       const timeoutId = window.setTimeout(() => {
         // Dependensi sesi bisa berubah tepat setelah autentikasi. Tandai selesai
@@ -424,19 +418,6 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
   }
 
   function receiveCondition(item: ReceiveModalItem) {
-    const roundQty = (value: number) => Math.round(value * 1000) / 1000
-    const damaged = roundQty(Number(item.damagedQty) || 0)
-    const missing = roundQty(Number(item.missingQty) || 0)
-    const good = roundQty(item.sentQty - damaged - missing)
-    return {
-      good: Math.max(0, good),
-      damaged,
-      missing,
-      invalid: damaged < 0 || missing < 0 || good < 0,
-    }
-  }
-
-  function reviewCondition(item: ReviewConditionItem) {
     const roundQty = (value: number) => Math.round(value * 1000) / 1000
     const damaged = roundQty(Number(item.damagedQty) || 0)
     const missing = roundQty(Number(item.missingQty) || 0)
@@ -538,14 +519,6 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
         if (fresh) setDispatchStock(Object.fromEntries(fresh.items.map((item) => [item.id, item.availableQuantity ?? null])))
       }).catch(() => { /* Server rechecks stock when approving. */ })
     }
-    setReviewConditions(transfer.items.map((item) => ({
-      id: item.id,
-      name: item.item.name,
-      unit: item.item.unit,
-      sentQty: Number(item.quantity),
-      damagedQty: "",
-      missingQty: "",
-    })))
     setReviewNotes("")
     setReviewError("")
     setReceiptPhoto(null)
@@ -555,11 +528,11 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
     return Number((Number(dispatchQuantities[item.id]) * Number(dispatchUnits[item.id] === "pack" ? item.item.packSize ?? 1 : 1)).toFixed(3))
   }
 
-  async function reviewTransfer(sudahDikonfirmasi = false) {
-    if (!reviewModal) return
+  async function reviewTransfer() {
+    if (!reviewModal || reviewingId) return
     const { transfer, action } = reviewModal
-    const isAutomaticDispatch = action === "approve" && transfer.autoReplenishment
-    if (isAutomaticDispatch) {
+    const isOutletRequest = action === "approve" && transfer.outletRequested
+    if (isOutletRequest) {
       const invalid = transfer.items.some((item) => parseTransferQuantity(dispatchQuantities[item.id]) == null || parseTransferQuantity(dispatchBaseQuantity(item)) == null)
       if (invalid) { setReviewError("Isi jumlah kirim lebih dari 0, maksimal 3 angka desimal."); return }
       const changed = transfer.items.some((item) => dispatchBaseQuantity(item) !== Number(item.requestedQuantity ?? item.quantity))
@@ -569,96 +542,23 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       setWarning({ title: "Lengkapi dulu", messages: ["Alasan penolakan wajib diisi."] })
       return
     }
-    const conditionInvalid = action === "approve" && !isAutomaticDispatch && reviewConditions.some((item) => reviewCondition(item).invalid)
-    if (conditionInvalid) {
-      setWarning({ title: "Jumlah tidak masuk akal", messages: ["Jumlah rusak dan tidak tiba tidak boleh melebihi jumlah request."] })
-      return
-    }
-    const hasConditionIssue = action === "approve" && !isAutomaticDispatch && reviewConditions.some((item) => {
-      const condition = reviewCondition(item)
-      return condition.damaged > 0 || condition.missing > 0
-    })
-    const kurang: string[] = []
-    if (action === "approve" && !isAutomaticDispatch && !receiptPhoto) kurang.push("Foto barang wajib diunggah sebelum konfirmasi.")
-    if (hasConditionIssue && !reviewNotes.trim()) kurang.push("Catatan wajib diisi jika ada barang rusak atau tidak tiba.")
-    if (kurang.length > 0) {
-      setWarning({ title: "Lengkapi dulu", messages: kurang })
-      return
-    }
-    // Pengaman salah input: tidak ada satu pun barang yang diterima baik.
-    if (!sudahDikonfirmasi && action === "approve" && !isAutomaticDispatch
-      && reviewConditions.length > 0 && reviewConditions.every((item) => reviewCondition(item).good <= 0)) {
-      ask({
-        title: "Semua barang dicatat bermasalah?",
-        message: "Tidak ada barang yang dicatat diterima baik. Semuanya akan dicatat rusak/tidak tiba dan TIDAK menambah stok. Pastikan angka tidak salah kolom.",
-        confirmLabel: "Ya, memang semua bermasalah",
-        cancelLabel: "Periksa lagi",
-        danger: true,
-        onConfirm: () => reviewTransfer(true),
-      })
-      return
-    }
-
     setReviewingId(transfer.id)
     setReviewError("")
     try {
       const res = await fetch(`/api/transfers/${transfer.id}/review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, notes: reviewNotes.trim() || null,
-          ...(isAutomaticDispatch ? { sentItems: transfer.items.map((item) => ({ id: item.id, quantity: dispatchQuantities[item.id], inputUnit: dispatchUnits[item.id] ?? "base" })) } : {}),
+          ...(isOutletRequest ? { sentItems: transfer.items.map((item) => ({ id: item.id, quantity: dispatchQuantities[item.id], inputUnit: dispatchUnits[item.id] ?? "base" })) } : {}),
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        setReviewError(data.error ?? "Gagal memproses transfer")
-        return
-      }
-      if (action === "approve" && !isAutomaticDispatch) {
-        // Setujui kini hanya MENGUNCI stok. Untuk transfer manual yang
-        // dikonfirmasi sekaligus diterima di sini, barang dikirim dulu
-        // (stok gudang berkurang) baru dicatat penerimaannya.
-        const dispatchRes = await fetch(`/api/transfers/${transfer.id}/dispatch`, { method: "POST" })
-        if (!dispatchRes.ok) {
-          const dispatchData = await dispatchRes.json().catch(() => ({})) as { error?: string }
-          setReviewModal(null)
-          setError(`Transfer sudah disetujui, tetapi belum terkirim: ${dispatchData.error ?? "tekan Kirim Barang pada kartunya"}`)
-          await reloadAll()
-          return
-        }
-        const confirmRes = await fetch(`/api/transfers/${transfer.id}/confirm`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "receive",
-            receivedItems: reviewConditions.map((item) => ({
-              id: item.id,
-              receivedQty: reviewCondition(item).good,
-              damagedQty: reviewCondition(item).damaged,
-            })),
-            notes: reviewNotes.trim() || null,
-            imageUrl: receiptPhoto,
-            varianceResolution: "RECORD_LOSS",
-          }),
-        })
-        const confirmData = await confirmRes.json().catch(() => ({}))
-        if (!confirmRes.ok) {
-          setReviewModal(null)
-          setError(`Pengiriman sudah disetujui, tetapi penerimaan belum selesai: ${confirmData.error ?? "silakan konfirmasi dari kartu transfer"}`)
-          await reloadAll()
-          return
-        }
-      }
+      if (!res.ok) { setReviewError(data.error ?? "Transfer belum dapat diproses. Coba lagi."); return }
+      // Approval is one step. Dispatch and receipt each have their own action.
       setReviewModal(null)
       setReviewNotes("")
-      setReviewConditions([])
-      setReceiptPhoto(null)
       await reloadAll()
-    } catch {
-      setReviewError("Tidak dapat terhubung ke server")
-    } finally {
-      setReviewingId(null)
-    }
+    } catch { setReviewError("Koneksi terputus. Muat ulang status transfer sebelum mencoba lagi.") }
+    finally { setReviewingId(null) }
   }
 
   async function dispatchTransfer(transferId: string) {
@@ -847,14 +747,10 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
     }
   }
 
-  // Angka tab datang dari server supaya tidak ikut terpotong pagination.
-  const countOf = (...statuses: string[]) =>
-    statuses.reduce((sum, st) => sum + (statusCounts[st] ?? 0), 0)
-  const pendingCount  = countOf("PENDING", "APPROVED", "SENT")
-  const historyCount = countOf("RECEIVED", "REJECTED")
-  const tabTotal = activeTab === "shipping" ? pendingCount : historyCount
+  const tabTotal = listTotal
   const tabs: { key: TransferTab; label: string }[] = [
-    { key: "shipping", label: "Pengiriman" },
+    ...(canRequestOutlet ? [{ key: "needs" as const, label: "Kebutuhan Outlet" }] : []),
+    { key: "shipping", label: "Transfer Aktif" },
     { key: "history", label: "Riwayat" },
   ]
   const today = new Date().toISOString().slice(0, 10)
@@ -870,6 +766,8 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
     setSelectedTab(tab)
     setPage(1)
     setTransfers([])
+    setShippingNeeds([])
+    setListTotal(0)
     setLoading(true)
     setShowNew(false)
     setError("")
@@ -908,7 +806,8 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Transfer Barang</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Kirim barang dari gudang ke outlet</p>
+          <p className="text-slate-500 text-sm mt-0.5">Pindahkan stok antar lokasi: ajukan, setujui, kirim, lalu terima.</p>
+          <Link href="/dashboard/suppliers?view=procurement" className="mt-2 inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700">Beli bahan dari supplier →</Link>
         </div>
         {!showNew && canRequestTransfer && (
           <button
@@ -918,16 +817,16 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
             className={`flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 ${DISABLED_ACTION_CLASS} disabled:hover:bg-blue-600 sm:w-auto sm:rounded-full`}
           >
             <Plus className="w-4 h-4" />
-            Buat Request Transfer
+            Transfer Baru
           </button>
         )}
       </div>
 
       {error && !showNew && <FormAlert message={error} onClose={() => setError("")} />}
       {showNew && (
-        <div role="region" aria-label="Request Transfer Baru" className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+        <div role="region" aria-label="Permintaan Transfer Baru" className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-900 text-lg">Request Transfer Baru</h2>
+            <h2 className="font-bold text-slate-900 text-lg">Permintaan Transfer Baru</h2>
             <button onClick={() => setShowNew(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
               <X className="w-5 h-5 text-slate-400" />
             </button>
@@ -1152,7 +1051,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
               title={canEditTransfer ? undefined : NO_EDIT_PERMISSION_TITLE}
               className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengajukan...</> : <><ArrowRight className="w-4 h-4" /> Ajukan Request</>}
+              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengajukan...</> : <><ArrowRight className="w-4 h-4" /> Ajukan Transfer</>}
             </button>
           </div>
         </div>
@@ -1163,10 +1062,10 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       <section ref={listRef} className={`scroll-mt-24 overflow-hidden rounded-2xl border bg-white shadow-sm ${activeTab === "shipping" ? "border-blue-200" : "border-slate-200"}`}>
         <div className={`flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${activeTab === "shipping" ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-slate-50"}`}>
           <div className="min-w-0">
-            <h2 className="font-semibold text-slate-900">{activeTab === "shipping" ? "Pengiriman Aktif" : "Riwayat Transfer"}</h2>
-            <p className="mt-1 text-sm text-slate-600">{activeTab === "shipping" ? "Menunggu persetujuan, siap dikirim, atau dalam perjalanan ke outlet." : "Transfer yang sudah diterima atau ditolak."}</p>
+            <h2 className="font-semibold text-slate-900">{activeTab === "needs" ? "Kebutuhan Outlet" : activeTab === "shipping" ? "Transfer Aktif" : "Riwayat Transfer"}</h2>
+            <p className="mt-1 text-sm text-slate-600">{activeTab === "needs" ? "Isi kebutuhan yang belum diajukan. Pembelian untuk gudang diurus melalui Supplier." : activeTab === "shipping" ? "Permintaan yang sudah diajukan, siap dikirim, atau menunggu diterima." : "Transfer yang sudah diterima atau ditolak."}</p>
           </div>
-          <div role="tablist" aria-label="Alur transfer barang" className="grid shrink-0 grid-cols-2 gap-1 rounded-full border border-slate-200 bg-white p-1 sm:flex">
+          <div role="tablist" aria-label="Alur transfer barang" className="flex shrink-0 flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1">
             {tabs.map((tab, index) => <button key={tab.key} type="button" role="tab" id={`transfer-tab-${tab.key}`}
               aria-selected={activeTab === tab.key} aria-controls={`transfer-panel-${tab.key}`} tabIndex={activeTab === tab.key ? 0 : -1}
               onClick={() => changeTab(tab.key)}
@@ -1263,9 +1162,12 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       ) : (
         <>
         <div className="space-y-3 p-3 sm:p-4">
-          <OutletReplenishment active={activeTab === "shipping" && canRequestOutlet} refreshKey={needsRefresh}
-            providedNeeds={shippingNeeds} onSubmitted={() => { void fetchTransfers(page, { silent: true }) }}
+          <OutletReplenishment active={activeTab === "needs" && canRequestOutlet} refreshKey={needsRefresh}
+            providedNeeds={shippingNeeds} onSubmitted={() => { changeTab("shipping") }}
             renderList={(renderNeed) => {
+            if (activeTab === "needs") return shippingNeeds.length > 0
+              ? <div className="grid gap-4 lg:grid-cols-2">{shippingNeeds.map((need) => <div key={`${need.locationId}:${need.itemId}`}>{renderNeed(need)}</div>)}</div>
+              : <div className="px-4 py-14 text-center text-sm text-slate-500">Tidak ada kebutuhan outlet yang perlu diajukan.</div>
             const transferCards = new Map(transfers.map((t) => {
             const cfg = statusConfig[t.status]
             const StatusIcon = cfg.icon
@@ -1482,7 +1384,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                             disabled={reviewingId === t.id}
                             className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold py-2.5 rounded-full transition-colors"
                           >
-                            {reviewingId === t.id ? "Memproses..." : t.autoReplenishment ? "Setujui Pengiriman" : "Konfirmasi Transfer"}
+                            {reviewingId === t.id ? "Memproses..." : "Setujui Transfer"}
                           </button>
                           )}
                           <button
@@ -1514,24 +1416,13 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
               </div>
             )] as const
           }))
-          return <div className="space-y-3">{activeTab === "shipping"
-            ? shippingOrder.length === 0 ? (
-              <div className="py-14 text-center sm:py-16">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-                  <Package className="h-7 w-7 text-slate-400" />
-                </div>
-                <div className="font-semibold text-slate-600">Tidak ada pengiriman aktif</div>
-                <div className="mt-1 text-sm text-slate-400">Permintaan yang diajukan akan muncul di sini.</div>
-              </div>
-            ) : shippingOrder.map((entry) => {
-              if (entry.kind === "transfer") return transferCards.get(entry.id)
-              const need = shippingNeeds.find((row) => row.itemId === entry.itemId && row.locationId === entry.locationId)
-              return need ? <div key={entry.id} data-shipping-kind="need" data-shipping-id={entry.id}>{renderNeed(need)}</div> : null
-            }) : [...transferCards.values()]}</div>
+          return transfers.length > 0
+            ? <div className="space-y-4">{[...transferCards.values()]}</div>
+            : <div className="py-14 text-center text-sm text-slate-500">Tidak ada transfer aktif. Buat transfer baru atau ajukan kebutuhan outlet.</div>
           }} />
         </div>
         {/* Pagination sudah punya garis atas sendiri dan tidak dirender jika hanya 1 halaman. */}
-        <Pagination page={page} pages={pages} total={activeTab === "shipping" ? shippingTotal : tabTotal} perPage={5} label={activeTab === "shipping" ? "permintaan" : "transfer"}
+        <Pagination page={page} pages={pages} total={tabTotal} perPage={5} label={activeTab === "needs" ? "kebutuhan" : "transfer"}
           loading={loading} scrollToRef={listRef} onPageChange={fetchTransfers} />
         </>
       )}
@@ -1548,13 +1439,9 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       {reviewModal && (() => {
         const { transfer, action } = reviewModal
         const isApprove = action === "approve"
-        const isAutomaticDispatch = isApprove && transfer.autoReplenishment
+        const isOutletRequest = isApprove && transfer.outletRequested
         const isProcessing = reviewingId === transfer.id
-        const dispatchChanged = isAutomaticDispatch && transfer.items.some((item) => dispatchBaseQuantity(item) !== Number(item.requestedQuantity ?? item.quantity))
-        const hasConditionIssue = isApprove && !isAutomaticDispatch && reviewConditions.some((item) => {
-          const condition = reviewCondition(item)
-          return condition.damaged > 0 || condition.missing > 0
-        })
+        const dispatchChanged = isOutletRequest && transfer.items.some((item) => dispatchBaseQuantity(item) !== Number(item.requestedQuantity ?? item.quantity))
         return (
           <AppPortal>
           <div className="app-overlay mobile-fullscreen-dialog z-50 flex items-end justify-center overflow-hidden sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="review-transfer-title">
@@ -1570,13 +1457,13 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                 <div className="flex items-start gap-3 sm:gap-4">
                   <div className="min-w-0 flex-1">
                     <h2 id="review-transfer-title" className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-                      {isAutomaticDispatch ? "Atur jumlah pengiriman" : isApprove ? "Konfirmasi Transfer" : "Tolak Request Transfer"}
+                      {isOutletRequest ? "Atur jumlah pengiriman" : isApprove ? "Setujui Transfer" : "Tolak Permintaan Transfer"}
                     </h2>
                     <p className="mt-0.5 text-xs leading-relaxed text-slate-500 sm:mt-1 sm:text-sm">
                       {isApprove
-                        ? isAutomaticDispatch
-                          ? "Isi jumlah yang benar-benar dikirim. Outlet akan mengonfirmasi penerimaan setelah barang tiba."
-                          : "Isi hanya jumlah barang bermasalah. Jika semuanya baik, langsung konfirmasi."
+                        ? isOutletRequest
+                          ? "Tentukan jumlah yang disetujui. Setelah itu, gudang menekan Kirim Barang saat barang berangkat."
+                          : "Persetujuan menyiapkan stok untuk transfer ini. Stok berpindah setelah dikirim dan diterima."
                         : "Request akan ditutup dan tidak ada stok yang dipindahkan."}
                     </p>
                   </div>
@@ -1598,7 +1485,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
                     <span className="truncate">{transfer.toLocation.name}</span>
                   </div>
-                  {isAutomaticDispatch ? (
+                  {isOutletRequest ? (
                     <div className="mt-3 space-y-3">
                       {transfer.items.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-3">
                         <p className="text-sm font-semibold text-slate-800">{item.item.name}</p>
@@ -1621,69 +1508,6 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                       {transfer.notes && <p className="text-sm text-slate-600">Catatan outlet: {transfer.notes}</p>}
                       {dispatchChanged && <p className="text-sm text-amber-700">Jumlah berubah dari permintaan. Jelaskan alasannya dalam catatan. Setelah outlet menerima barang, selisihnya tetap tercatat dan dilanjutkan saat stok gudang tersedia.</p>}
                     </div>
-                  ) : isApprove ? (
-                    <div className="mt-3 space-y-2.5">
-                      {reviewConditions.map((item, index) => {
-                        const condition = reviewCondition(item)
-                        return (
-                          <div key={item.id} className={`rounded-xl border bg-white p-3 ${condition.invalid ? "border-red-300" : "border-slate-200"}`}>
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="truncate text-sm font-semibold text-slate-800">{item.name}</span>
-                              <span className="shrink-0 text-xs text-slate-500">Request {item.sentQty} {item.unit}</span>
-                            </div>
-                            <div className="mt-3 grid grid-cols-2 gap-2.5">
-                              <label>
-                                <span className="mb-1 block text-[11px] font-medium text-slate-500">Barang rusak?</span>
-                                <div className="relative">
-                                  <StableDraftInput
-                                    type="number"
-                                    min="0"
-                                    max={item.sentQty}
-                                    step="any"
-                                    placeholder="0"
-                                    value={item.damagedQty}
-                                    onCommit={(value) => {
-                                      const updated = [...reviewConditions]
-                                      updated[index] = { ...updated[index], damagedQty: value }
-                                      setReviewConditions(updated)
-                                      setReviewError("")
-                                    }}
-                                    className="w-full rounded-lg border border-slate-200 py-2 pl-3 pr-12 text-sm font-semibold outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                                  />
-                                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">{item.unit}</span>
-                                </div>
-                              </label>
-                              <label>
-                                <span className="mb-1 block text-[11px] font-medium text-slate-500">Tidak tiba?</span>
-                                <div className="relative">
-                                  <StableDraftInput
-                                    type="number"
-                                    min="0"
-                                    max={item.sentQty}
-                                    step="any"
-                                    placeholder="0"
-                                    value={item.missingQty}
-                                    onCommit={(value) => {
-                                      const updated = [...reviewConditions]
-                                      updated[index] = { ...updated[index], missingQty: value }
-                                      setReviewConditions(updated)
-                                      setReviewError("")
-                                    }}
-                                    className="w-full rounded-lg border border-slate-200 py-2 pl-3 pr-12 text-sm font-semibold outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                                  />
-                                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">{item.unit}</span>
-                                </div>
-                              </label>
-                            </div>
-                            <div className={`mt-2 rounded-lg px-2.5 py-1.5 text-xs ${condition.invalid ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"}`}>
-                              {condition.invalid
-                                ? "Jumlah masalah melebihi jumlah request."
-                                : <><strong>{condition.good} {item.unit}</strong> otomatis masuk stok</>}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
                   ) : (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {transfer.items.map((item) => (
@@ -1698,9 +1522,9 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
 
                 <div className="mt-4">
                   <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    {isApprove ? (isAutomaticDispatch ? "Catatan pengiriman" : "Catatan") : "Alasan penolakan"}
+                    {isApprove ? (isOutletRequest ? "Catatan pengiriman" : "Catatan") : "Alasan penolakan"}
                     {isApprove
-                      ? hasConditionIssue || dispatchChanged
+                      ? dispatchChanged
                         ? <span className="ml-1 text-red-500">*</span>
                         : <span className="font-normal text-slate-400"> (opsional)</span>
                       : <span className="ml-1 text-red-500">*</span>}
@@ -1709,48 +1533,10 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                     rows={3}
                     value={reviewNotes}
                     onCommit={(value) => { setReviewNotes(value); setReviewError("") }}
-                    placeholder={isApprove ? (isAutomaticDispatch ? "Contoh: dikirim sebagian karena stok belum mencukupi" : "Jelaskan kondisi barang jika ada yang rusak atau tidak tiba...") : "Jelaskan alasan request ditolak..."}
+                    placeholder={isApprove ? (isOutletRequest ? "Contoh: dikirim sebagian karena stok belum mencukupi" : "Catatan untuk pengiriman ini (opsional)") : "Jelaskan alasan request ditolak..."}
                     className={`w-full resize-none rounded-xl border px-3.5 py-3 text-sm outline-none transition-shadow focus:ring-4 ${reviewError && !isApprove ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:border-slate-400 focus:ring-slate-100"}`}
                   />
                 </div>
-
-                {isApprove && !isAutomaticDispatch && (
-                  <div className="mt-4">
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Foto Barang <span className="text-red-500">*</span>
-                    </label>
-                    {receiptPhoto ? (
-                      <div className="relative flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                        <img src={receiptPhoto} alt="Kondisi barang transfer" className="h-24 w-24 shrink-0 rounded-lg bg-white object-contain" />
-                        <div className="min-w-0 pr-8">
-                          <p className="text-sm font-semibold text-slate-800">Foto barang terunggah</p>
-                          <p className="mt-1 text-xs text-slate-500">Bukti kondisi barang siap dikirim.</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setReceiptPhoto(null)}
-                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/75 text-white shadow"
-                          aria-label="Hapus foto"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 py-4 text-sm text-slate-500 hover:border-blue-300 hover:bg-blue-50/40">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={(event) => { const file = event.target.files?.[0]; if (file) void handlePhotoUpload(file) }}
-                        />
-                        {uploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                        {uploadingPhoto ? "Mengunggah..." : "Tambah foto bukti"}
-                      </label>
-                    )}
-                    {!receiptPhoto && <p className="mt-1.5 text-xs text-red-500">Wajib upload foto barang sebelum konfirmasi.</p>}
-                  </div>
-                )}
 
                 {reviewError && (
                   <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3.5 py-3 text-sm text-red-600">
@@ -1778,7 +1564,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                     {isProcessing ? (
                       <><Loader2 className="h-4 w-4 animate-spin" /> Memproses...</>
                     ) : isApprove ? (
-                      <><ShieldCheck className="h-4 w-4" /> {isAutomaticDispatch ? "Setujui Pengiriman" : "Konfirmasi Transfer"}</>
+                      <><ShieldCheck className="h-4 w-4" /> Setujui Transfer</>
                     ) : (
                       "Tolak Request"
                     )}

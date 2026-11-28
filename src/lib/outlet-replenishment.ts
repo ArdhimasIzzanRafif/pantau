@@ -1,6 +1,7 @@
 import "server-only"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import { canAccessLocation } from "@/lib/location-access"
 import { parseTransferQuantity } from "@/lib/transfer-quantity"
 import { convertToBase } from "@/lib/unit-conversion"
@@ -122,5 +123,5 @@ export async function isiKebutuhanBanyakBahan(user: Pengguna, body: Record<strin
     }
     const notificationQueued = await enqueueWarehouseNotification(tx, created.id, user.organizationId)
     return { ids: [created.id], requested: siap.length, notificationQueued }
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 }

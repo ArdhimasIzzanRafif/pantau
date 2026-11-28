@@ -428,28 +428,32 @@ export function OutletReplenishment({ onSubmitted, active = true, refreshKey = 0
                   : bisaDikirim > 0
                     ? "Sebagian stok siap dikirim"
                     : dipesan > 0
-                      ? "Menunggu barang supplier"
+                      ? "Menunggu stok gudang"
                       : "Stok gudang belum tersedia"
               return <>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700"><Clock className="h-3 w-3" />
               {status}
             </span>
             <p className="text-sm font-semibold text-slate-800">{need.itemName}</p>
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
               <div><p className="text-xs text-slate-500">Sisa kebutuhan</p><p className="mt-0.5 font-semibold text-slate-900">{fmt(need.outstandingQuantity)} {need.unit}</p></div>
               <div><p className="text-xs text-slate-500">Bisa dikirim</p><p className="mt-0.5 font-semibold text-blue-700">{fmt(bisaDikirim)} {need.unit}</p></div>
-              <div><p className="text-xs text-slate-500">Dipesan supplier</p><p className="mt-0.5 font-semibold text-slate-900">{fmt(dipesan)} {need.unit}</p></div>
-              <div><p className="text-xs text-slate-500">Belum tercakup</p><p className={`mt-0.5 font-semibold ${belumTercakup > 0 ? "text-red-600" : "text-emerald-700"}`}>{fmt(belumTercakup)} {need.unit}</p></div>
             </div>
             <NeedTimestamps need={need} />
-            <p className="text-xs text-slate-500">Jumlah kebutuhan tetap tercatat. Stok yang tersedia dapat dibuatkan pengiriman sebagian; sisanya tetap menunggu tanpa perlu diisi ulang.</p>
-            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+            <p className="text-xs leading-5 text-slate-500">Sisa kebutuhan tetap tersimpan. Kirim yang tersedia; sisanya dilanjutkan setelah stok gudang bertambah.</p>
+            <div className="flex flex-col gap-2">
               {need.activeTransferId ? <Link className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-blue-600 px-5 text-sm font-semibold text-white" href={`/dashboard/audit/transfer/${need.activeTransferId}`}>Lihat pengiriman aktif</Link>
                 : bisaDikirim > 0 && <button type="button" disabled={!canEdit || continuingKey !== null} onClick={() => { void lanjutkan() }} className="min-h-11 w-full rounded-full bg-blue-600 px-5 text-sm font-semibold text-white disabled:opacity-50">
                   {continuingKey === key ? "Membuat pengiriman…" : `Buat pengiriman ${fmt(bisaDikirim)} ${need.unit}`}
                 </button>}
-              {dipesan > 0 && <Link href="/dashboard/suppliers?view=orders" className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-slate-200 px-5 text-sm font-semibold text-slate-700">Lihat pesanan supplier</Link>}
             </div>
+            {bisaDikirim < need.outstandingQuantity && <details className="rounded-xl border border-slate-200 p-3 text-xs leading-5 text-slate-500">
+              <summary className="cursor-pointer font-medium text-slate-700">Stok gudang belum cukup</summary>
+              <p className="mt-2">Gudang sedang memesan {fmt(dipesan)} {need.unit}. Masih perlu disiapkan {fmt(belumTercakup)} {need.unit}.</p>
+              <p className="mt-1">Pembelian bahan diurus melalui halaman Supplier.</p>
+              <Link href={dipesan > 0 || !need.warehouseId ? "/dashboard/suppliers?view=orders" : `/dashboard/suppliers?${new URLSearchParams({ view: "procurement", warehouseId: need.warehouseId, itemId: need.itemId })}`}
+                className="mt-2 inline-flex min-h-9 items-center font-semibold text-blue-600 hover:text-blue-700">Buka Supplier →</Link>
+            </details>}
               </>
             })()}
           </>
@@ -460,7 +464,7 @@ export function OutletReplenishment({ onSubmitted, active = true, refreshKey = 0
             <p className="text-sm text-slate-500">Sisa {need.quantity} {need.unit} · Ambang {need.minStock} {need.unit}</p>
             {need.warehouseQuantity != null && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">Stok gudang: <strong>{need.warehouseQuantity.toLocaleString("id-ID")} {need.unit}</strong></p>}
             <NeedTimestamps need={need} />
-            <p className="text-xs text-slate-500">Stok outlet menipis dan stok gudang tersedia. Isi jumlah kebutuhan; gudang akan menentukan jumlah kirim.</p>
+            <p className="text-xs leading-5 text-slate-500">Isi jumlah yang dibutuhkan outlet. Gudang akan memeriksa stok dan menyiapkan pengiriman.</p>
             <div className="flex gap-2">{need.activeTransferId ? <Link className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-blue-600" href={`/dashboard/audit/transfer/${need.activeTransferId}`}>Lihat permintaan aktif</Link>
               : need.warehouseId ? <button type="button" disabled={!canEdit || loading} className="min-h-11 w-full rounded-full bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
                 onClick={() => { void bukaGrup(need) }}>Isi kebutuhan</button>

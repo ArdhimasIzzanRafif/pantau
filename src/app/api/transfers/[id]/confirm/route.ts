@@ -3,6 +3,7 @@ import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { denyUnlessCanEdit } from "@/lib/feature-access"
 import { canAccessLocation } from "@/lib/location-access"
 import { confirmTransferReceipt, PenerimaanTransferDitolak } from "@/lib/transfer-receipt"
+import { transferApiError } from "@/lib/transfer-api-error"
 
 // Seluruh logika penerimaan (barang baik/rusak/tidak tiba, retur ke asal,
 // sisa kebutuhan outlet, alert) ada di lib/transfer-receipt.ts.
@@ -30,7 +31,6 @@ export async function POST(
     return ok(hasil)
   } catch (error) {
     if (error instanceof PenerimaanTransferDitolak) return err(error.message, 409)
-    console.error("Confirm transfer failed:", error)
-    return err("Gagal memproses penerimaan transfer", 500)
+    return transferApiError(error)
   }
 }

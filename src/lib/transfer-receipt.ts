@@ -1,6 +1,7 @@
 import "server-only"
 
 import { prisma } from "@/lib/db"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import { addStock, recordVariance } from "@/lib/stock-ledger"
 import { continueOutstandingNeeds } from "@/lib/transfer-flow"
 import { saveTransferNotification } from "@/lib/transfer-notification"
@@ -356,7 +357,7 @@ export async function confirmTransferReceipt(
         } : undefined,
       },
     })
-    })
+    }, STOCK_TRANSACTION_OPTIONS)
   } catch (error) {
     if (error instanceof Error && error.message === "ALREADY_PROCESSED") {
       throw new PenerimaanTransferDitolak("Transfer sudah diproses oleh pengguna lain")

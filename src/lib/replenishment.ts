@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db"
 import { enqueueWhatsApp, retryAggregateDelivery, scheduleOutboxDelivery } from "@/lib/whatsapp-outbox"
 import { maybeCreatePurchaseRequest } from "@/lib/purchase-requests"
 import { ownerPhone } from "@/lib/whatsapp"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 
 type Tx = Prisma.TransactionClient
 
@@ -84,7 +85,7 @@ export async function retryWarehouseNotification(id: string, organizationId: str
 
   // Belum punya baris antrean sama sekali: dulu gagal sebelum sempat mengantre
   // karena nomor WhatsApp gudang masih kosong. Sekarang nomornya ada.
-  const created = await prisma.$transaction((tx) => enqueueWarehouseNotification(tx, id, organizationId))
+  const created = await prisma.$transaction((tx) => enqueueWarehouseNotification(tx, id, organizationId), STOCK_TRANSACTION_OPTIONS)
   if (created) scheduleOutboxDelivery()
   return created
 }

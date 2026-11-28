@@ -2,6 +2,7 @@ import "server-only"
 
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import { consumeStock, StockError } from "@/lib/stock-ledger"
 import { saveTransferNotification } from "@/lib/transfer-notification"
 import { consumeReservations, extendReservations, lockAndReadStock, releaseReservations, reservationDeadline, reserveForTransferItem } from "@/lib/stock-reservation"
@@ -64,7 +65,7 @@ export async function approveTransfer(
   quantities: Map<string, number>,
   notes: string | null,
 ) {
-  return prisma.$transaction((tx) => approveTransferInTx(tx, user, transferId, quantities, notes))
+  return prisma.$transaction((tx) => approveTransferInTx(tx, user, transferId, quantities, notes), STOCK_TRANSACTION_OPTIONS)
 }
 
 /**
@@ -148,7 +149,7 @@ export async function rejectTransfer(user: PelakuTransfer, transferId: string, n
         after: { notes },
       },
     })
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 }
 
 /**
@@ -174,7 +175,7 @@ export async function cancelApprovedTransfer(user: PelakuTransfer, transferId: s
       },
     })
     return dilepas
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 }
 
 /**
@@ -239,7 +240,7 @@ export async function dispatchTransfer(user: PelakuTransfer, transferId: string)
         after: { items: transfer.items.map((item) => ({ itemId: item.itemId, quantity: Number(item.quantity) })) },
       },
     })
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 }
 
 /**
@@ -273,7 +274,7 @@ export async function extendTransferReservation(
       },
     })
     return { expiresAt, diperpanjang }
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 }
 
 /**

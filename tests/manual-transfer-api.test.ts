@@ -8,6 +8,8 @@ import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { deleteOrganizationData } from "../src/lib/delete-organization"
 
+const cookieName = process.env.TEST_SECURE_COOKIES === "true" ? "__Secure-authjs.session-token" : "authjs.session-token"
+
 test("transfer manual langsung kirim; outlet tetap disetujui; stok atomik dan tidak terpotong dua kali", { timeout: 120_000 }, async () => {
   const base = process.env.TEST_APP_URL || "http://localhost:3000"
   const connection = process.env.DATABASE_URL!
@@ -28,12 +30,12 @@ test("transfer manual langsung kirim; outlet tetap disetujui; stok atomik dan ti
         organizationId: org.id, role, ...(locationId ? { assignedLocations: { create: { locationId } } } : {}),
       } } } })
       userIds.push(user.id)
-      const token = await encode({ secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!, salt: "authjs.session-token", token: {
+      const token = await encode({ secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!, salt: cookieName, token: {
         id: user.id, email: user.email, organizationId: org.id, role, orgStatus: "ACTIVE", orgPlan: "PRO", orgExpiresAt: future.toISOString(),
         locationIds: locationId ? [locationId] : [], identityCheckedAt: Math.floor(Date.now() / 1000),
       } })
       return (route: string, body: unknown) => fetch(`${base}${route}`, { method: "POST", redirect: "manual",
-        headers: { Cookie: `authjs.session-token=${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        headers: { Cookie: `${cookieName}=${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) })
     }
     const owner = await actor("OWNER")
     const warehouse = await actor("ADMIN_GUDANG", from.id)

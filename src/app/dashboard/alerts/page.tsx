@@ -3,9 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { useLiveRefresh } from "@/lib/use-live-refresh"
+import { useNotificationRefresh } from "@/lib/use-notification-refresh"
 import { Pagination } from "@/components/ui/pagination"
-import { ALERT_REFRESH_INTERVAL, publishAlertCount } from "@/lib/alert-count-sync"
+import { publishAlertCount } from "@/lib/alert-count-sync"
 import { AlertTriangle, ArrowLeftRight, Bell, CheckCircle, ClipboardList, PackageCheck, PackageX } from "lucide-react"
 
 type Alert = {
@@ -177,7 +177,7 @@ export default function AlertsPage() {
   }, [fetchAlerts])
 
   // Peringatan baru dari aktivitas pengguna lain langsung menyusul.
-  useLiveRefresh(() => { void fetchAlerts({ silent: true }) }, ALERT_REFRESH_INTERVAL)
+  useNotificationRefresh(() => { void fetchAlerts({ silent: true }) })
 
   // Daftar dipotong per halaman supaya tidak menggulung panjang di HP.
   const PER_PAGE = 10

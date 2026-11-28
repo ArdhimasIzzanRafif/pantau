@@ -1,5 +1,4 @@
 export const ALERT_COUNT_UPDATED = "alert-count-updated"
-export const ALERT_REFRESH_INTERVAL = 3_000
 
 export type AlertCountUpdate = { organizationId: string; count: number }
 

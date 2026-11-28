@@ -31,12 +31,12 @@ import {
 
 import { featureForDashboardPath, getEffectivePermissions, FEATURES } from "@/lib/permissions"
 import { useOrgPermissions } from "@/lib/use-can-edit"
-import { useLiveRefresh } from "@/lib/use-live-refresh"
+import { useNotificationRefresh } from "@/lib/use-notification-refresh"
 import { useViewportHeight } from "@/components/use-viewport-height"
 import { PantauLogo } from "@/components/pantau-logo"
 import { NavigationProgress } from "@/components/ui/navigation-progress"
 import { OrganizationStatusGuard } from "@/components/organization-status-guard"
-import { ALERT_COUNT_UPDATED, ALERT_REFRESH_INTERVAL, readAlertCountUpdate } from "@/lib/alert-count-sync"
+import { ALERT_COUNT_UPDATED, readAlertCountUpdate } from "@/lib/alert-count-sync"
 
 type NavItem = { label: string; href: string; icon: React.ElementType; feature?: string }
 type NavGroup = { label: string; items: NavItem[] }
@@ -149,8 +149,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Samakan angka badge dengan daftar notifikasi, termasuk ketika notifikasi
   // baru dibuat atau aturan visibilitas role berubah di server.
-  useLiveRefresh(refreshAlertCount, ALERT_REFRESH_INTERVAL)
-  useLiveRefresh(refreshActionCounts, 5_000)
+  useNotificationRefresh(() => { void refreshAlertCount() })
+  useNotificationRefresh(refreshActionCounts)
 
   useViewportHeight()
 

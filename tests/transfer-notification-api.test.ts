@@ -8,6 +8,8 @@ import { PrismaPg } from "@prisma/adapter-pg"
 import { Pool } from "pg"
 import { deleteOrganizationData } from "../src/lib/delete-organization"
 
+const cookieName = process.env.TEST_SECURE_COOKIES === "true" ? "__Secure-authjs.session-token" : "authjs.session-token"
+
 test("transfer memakai satu notifikasi terbaru; stok menipis tidak tenggelam dan duplikat ditutup bersama", { timeout: 60_000 }, async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL })
   const db = new PrismaClient({ adapter: new PrismaPg(pool) })
@@ -23,11 +25,11 @@ test("transfer memakai satu notifikasi terbaru; stok menipis tidak tenggelam dan
     const from = await db.location.create({ data: { organizationId: org.id, name: "Gudang", type: "WAREHOUSE" } })
     const to = await db.location.create({ data: { organizationId: org.id, name: "Outlet", type: "OUTLET" } })
     const item = await db.inventoryItem.create({ data: { organizationId: org.id, name: "Bun test", unit: "pcs", costPrice: 750 } })
-    const token = await encode({ secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!, salt: "authjs.session-token", token: {
+    const token = await encode({ secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!, salt: cookieName, token: {
       id: user.id, email: user.email, organizationId: org.id, role: "OWNER", orgStatus: "ACTIVE", orgPlan: "PRO", identityCheckedAt: Math.floor(Date.now() / 1000),
     } })
     const base = process.env.TEST_APP_URL || "http://localhost:3000"
-    const headers = { Cookie: `authjs.session-token=${token}`, "Content-Type": "application/json" }
+    const headers = { Cookie: `${cookieName}=${token}`, "Content-Type": "application/json" }
     const makeSent = async () => {
       const transfer = await db.stockTransfer.create({ data: { organizationId: org.id, fromLocationId: from.id, toLocationId: to.id, status: "SENT", sentAt: new Date(), items: { create: { itemId: item.id, quantity: 2 } } }, include: { items: true } })
       const notification = await db.alert.create({ data: { organizationId: org.id, referenceId: transfer.id, type: "TRANSFER_SENT", severity: "INFO", title: "Transfer Dikirim", message: "Dua bun dikirim" } })

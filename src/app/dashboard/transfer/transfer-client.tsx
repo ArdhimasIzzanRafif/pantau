@@ -380,6 +380,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       const transfer = await res.json() as Transfer
       setSelectedTab(["RECEIVED", "REJECTED"].includes(transfer.status) ? "history" : "shipping")
       const allowed = transfer.status === "PENDING"
+        && (transfer.autoReplenishment || transfer.outletRequested)
         && (!transfer.autoReplenishment || transfer.outletRequested)
         && (role === "OWNER" || (sessionUser?.locationIds ?? []).includes(transfer.fromLocationId))
         && (["OWNER", "SUPERVISOR"].includes(role) || (role === "ADMIN_GUDANG" && transfer.autoReplenishment))
@@ -806,7 +807,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Transfer Barang</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Pindahkan stok antar lokasi: ajukan, setujui, kirim, lalu terima.</p>
+          <p className="text-slate-500 text-sm mt-0.5">Transfer manual langsung dikirim. Outlet mengonfirmasi setelah barang tiba.</p>
           <Link href="/dashboard/suppliers?view=procurement" className="mt-2 inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700">Beli bahan dari supplier →</Link>
         </div>
         {!showNew && canRequestTransfer && (
@@ -824,9 +825,9 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
 
       {error && !showNew && <FormAlert message={error} onClose={() => setError("")} />}
       {showNew && (
-        <div role="region" aria-label="Permintaan Transfer Baru" className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+        <div role="region" aria-label="Transfer Baru" className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-900 text-lg">Permintaan Transfer Baru</h2>
+            <h2 className="font-bold text-slate-900 text-lg">Transfer Baru</h2>
             <button onClick={() => setShowNew(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
               <X className="w-5 h-5 text-slate-400" />
             </button>
@@ -1051,7 +1052,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
               title={canEditTransfer ? undefined : NO_EDIT_PERMISSION_TITLE}
               className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengajukan...</> : <><ArrowRight className="w-4 h-4" /> Ajukan Transfer</>}
+              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengirim...</> : <><ArrowRight className="w-4 h-4" /> Kirim Barang</>}
             </button>
           </div>
         </div>
@@ -1171,6 +1172,10 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
             const transferCards = new Map(transfers.map((t) => {
             const cfg = statusConfig[t.status]
             const StatusIcon = cfg.icon
+            const manualPending = t.status === "PENDING" && !t.autoReplenishment && !t.outletRequested
+            const canSendManual = manualPending && canEditTransfer
+              && (role === "OWNER" || (sessionUser?.locationIds ?? []).includes(t.fromLocationId))
+              && ["OWNER", "SUPERVISOR", "ADMIN_GUDANG"].includes(role)
             const canReview = t.status === "PENDING"
               && (!t.autoReplenishment || t.outletRequested)
               && canEditTransfer
@@ -1207,7 +1212,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                     {/* Sama seperti kartu Barang Masuk: di HP badge + ringkasan sejajar di bawah judul. */}
                     <div className="flex shrink-0 items-center justify-between gap-3 pl-[3.25rem] sm:block sm:pl-0 sm:text-right">
                       <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${cfg.color}`}>
-                        {cfg.label}
+                        {manualPending ? "Siap Dikirim" : cfg.label}
                       </span>
                       <div className="text-xs text-slate-400 sm:mt-1.5">{t.items.length} barang</div>
                     </div>
@@ -1253,7 +1258,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                   {t.status === "PENDING" && <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                     <p className="font-semibold">Stok di {t.fromLocation.name}</p>
                     {t.items.map((item) => item.sourceQuantity != null && <p key={item.id}>{item.item.name}: <strong>{item.sourceQuantity.toLocaleString("id-ID")} {item.item.unit}</strong></p>)}
-                    <p className="text-slate-400">Saldo saat ini, belum dikurangi permintaan yang menunggu persetujuan.</p>
+                    <p className="text-slate-400">{manualPending ? "Stok akan berkurang saat barang dikirim." : "Saldo saat ini, belum dikurangi permintaan yang menunggu persetujuan."}</p>
                   </div>}
                   {t.approvalNotes && <p className="text-sm text-slate-600">{t.needRejectionSnapshot ? "Alasan penolakan" : "Catatan gudang"}: {t.approvalNotes}</p>}
 
@@ -1374,7 +1379,14 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                           </div>
                         </div>
                       )}
-                      {canReview ? (
+                      {manualPending ? (
+                        canSendManual ? (
+                          <button onClick={() => void dispatchTransfer(t.id)} disabled={dispatchingId === t.id}
+                            className="w-full rounded-full bg-blue-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50">
+                            {dispatchingId === t.id ? "Mengirim..." : "Kirim Barang"}
+                          </button>
+                        ) : <p className="text-xs text-amber-700">Menunggu penanggung jawab lokasi asal mengirim barang.</p>
+                      ) : canReview ? (
                         <div className="flex gap-2">
                           {t.autoReplenishment && !t.outletRequested ? (
                             <p className="flex-1 text-sm text-amber-700">Jumlah menunggu konfirmasi outlet melalui bagian Kebutuhan outlet.</p>

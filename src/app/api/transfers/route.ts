@@ -10,6 +10,9 @@ import { getLowStockTransferContext } from "@/lib/low-stock-transfer-context"
 import { consumeNeedLinks } from "@/lib/need-action-link"
 import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import { transferApiError } from "@/lib/transfer-api-error"
+import { dispatchTransferInTx } from "@/lib/transfer-flow"
+import { StockError } from "@/lib/stock-ledger"
+import { parseTransferQuantity } from "@/lib/transfer-quantity"
 
 function isTransferStatus(value: string): value is TransferStatus {
   return Object.values(TransferStatus).includes(value as TransferStatus)
@@ -130,7 +133,7 @@ export async function POST(req: NextRequest) {
   const user = await requireAuth()
   if (isResponse(user)) return user
   if (!["OWNER", "SUPERVISOR", "ADMIN_GUDANG"].includes(user.role)) {
-    return err("Role ini tidak dapat membuat request transfer", 403)
+    return err("Role ini tidak dapat mengirim transfer", 403)
   }
 
   const forbidden = await denyUnlessCanEdit(user, "TRANSFER")
@@ -160,8 +163,8 @@ export async function POST(req: NextRequest) {
   for (const raw of rawItems) {
     const item = raw as { itemId?: unknown; quantity?: unknown }
     const itemId = typeof item.itemId === "string" ? item.itemId : ""
-    const quantity = Number(item.quantity)
-    if (!itemId || !Number.isFinite(quantity) || quantity <= 0) return err("Item transfer tidak valid")
+    const quantity = parseTransferQuantity(item.quantity)
+    if (!itemId || quantity == null) return err("Item transfer tidak valid. Jumlah harus lebih dari 0, maksimal 3 angka desimal.")
     items.push({ itemId, quantity })
   }
   if (new Set(items.map((item) => item.itemId)).size !== items.length) return err("Item transfer tidak boleh duplikat")
@@ -222,20 +225,15 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      await tx.auditLog.create({
-        data: {
-          organizationId: user.organizationId,
-          userId: user.id,
-          action: "REQUEST_TRANSFER_APPROVAL",
-          entity: "StockTransfer",
-          entityId: tr.id,
-        },
-      })
-      return tr
+      // Transfer manual langsung berangkat. Permintaan outlet dibuat melalui
+      // /api/replenishment dan tetap menunggu persetujuan gudang.
+      await dispatchTransferInTx(tx, user, tr.id)
+      return tx.stockTransfer.findUniqueOrThrow({ where: { id: tr.id }, include: { items: true } })
     }, STOCK_TRANSACTION_OPTIONS)
 
     return ok(transfer, 201)
   } catch (error) {
+    if (error instanceof StockError) return err(error.message, 409)
     return transferApiError(error)
   }
 }

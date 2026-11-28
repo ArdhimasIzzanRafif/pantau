@@ -179,68 +179,74 @@ export async function cancelApprovedTransfer(user: PelakuTransfer, transferId: s
 }
 
 /**
- * Memberangkatkan transfer yang sudah disetujui.
+ * Memberangkatkan transfer manual atau permintaan outlet yang sudah disetujui.
  *
  * Inilah satu-satunya titik stok gudang benar-benar berkurang.
  */
 export async function dispatchTransfer(user: PelakuTransfer, transferId: string) {
-  return prisma.$transaction(async (tx) => {
-    const transfer = await tx.stockTransfer.findFirstOrThrow({
-      where: { id: transferId, organizationId: user.organizationId },
-      include: { items: true, toLocation: { select: { name: true } } },
+  return prisma.$transaction((tx) => dispatchTransferInTx(tx, user, transferId), STOCK_TRANSACTION_OPTIONS)
+}
+
+/** Pembuatan transfer manual dan pengurangan stok harus berhasil bersama. */
+export async function dispatchTransferInTx(tx: Prisma.TransactionClient, user: PelakuTransfer, transferId: string) {
+  const transfer = await tx.stockTransfer.findFirstOrThrow({
+    where: { id: transferId, organizationId: user.organizationId },
+    include: { items: true, toLocation: { select: { name: true } } },
+  })
+
+  // Klaim dulu: dua permintaan pengiriman bersamaan hanya menyisakan satu
+  // yang berhasil, sehingga stok tidak berkurang dua kali.
+  const claimed = await tx.stockTransfer.updateMany({
+    where: { id: transferId, organizationId: user.organizationId, OR: [
+      { status: "APPROVED" },
+      { status: "PENDING", autoReplenishment: false, outletRequested: false },
+    ] },
+    data: { status: "SENT", sentAt: new Date() },
+  })
+  if (claimed.count !== 1) throw new StockError("Transfer sudah dikirim atau statusnya berubah")
+
+  // Reservasi ditutup lebih dahulu supaya pengurangan stok di bawah ini tidak
+  // dianggap melanggar reservasinya sendiri.
+  await consumeReservations(tx, transferId)
+
+  for (const item of [...transfer.items].sort((a, b) => a.itemId.localeCompare(b.itemId))) {
+    const quantity = Number(item.quantity)
+    await tx.$queryRaw`
+      SELECT id FROM "StockBalance"
+      WHERE "organizationId" = ${user.organizationId} AND "itemId" = ${item.itemId}
+        AND "locationId" = ${transfer.fromLocationId}
+      FOR UPDATE
+    `
+    const consumed = await consumeStock(tx, {
+      organizationId: user.organizationId,
+      itemId: item.itemId,
+      locationId: transfer.fromLocationId,
+      type: "TRANSFER_OUT",
+      quantity,
+      note: `Transfer ke ${transfer.toLocation.name}`,
+      referenceId: transferId,
+      createdById: user.id,
     })
-
-    // Klaim dulu: dua permintaan pengiriman bersamaan hanya menyisakan satu
-    // yang berhasil, sehingga stok tidak berkurang dua kali.
-    const claimed = await tx.stockTransfer.updateMany({
-      where: { id: transferId, organizationId: user.organizationId, status: "APPROVED" },
-      data: { status: "SENT", sentAt: new Date() },
+    await tx.stockTransferBatchAllocation.createMany({
+      data: consumed.map((batch) => ({
+        transferItemId: item.id,
+        sourceBatchId: batch.batchId,
+        batchNumber: batch.batchNumber,
+        expiryDate: batch.expiryDate,
+        costPrice: batch.costPrice,
+        quantity: batch.quantity,
+      })),
     })
-    if (claimed.count !== 1) throw new StockError("Transfer sudah dikirim atau statusnya berubah")
+  }
 
-    // Reservasi ditutup lebih dahulu supaya pengurangan stok di bawah ini tidak
-    // dianggap melanggar reservasinya sendiri.
-    await consumeReservations(tx, transferId)
-
-    for (const item of [...transfer.items].sort((a, b) => a.itemId.localeCompare(b.itemId))) {
-      const quantity = Number(item.quantity)
-      await tx.$queryRaw`
-        SELECT id FROM "StockBalance"
-        WHERE "organizationId" = ${user.organizationId} AND "itemId" = ${item.itemId}
-          AND "locationId" = ${transfer.fromLocationId}
-        FOR UPDATE
-      `
-      const consumed = await consumeStock(tx, {
-        organizationId: user.organizationId,
-        itemId: item.itemId,
-        locationId: transfer.fromLocationId,
-        type: "TRANSFER_OUT",
-        quantity,
-        note: `Transfer ke ${transfer.toLocation.name}`,
-        referenceId: transferId,
-        createdById: user.id,
-      })
-      await tx.stockTransferBatchAllocation.createMany({
-        data: consumed.map((batch) => ({
-          transferItemId: item.id,
-          sourceBatchId: batch.batchId,
-          batchNumber: batch.batchNumber,
-          expiryDate: batch.expiryDate,
-          costPrice: batch.costPrice,
-          quantity: batch.quantity,
-        })),
-      })
-    }
-
-    await buatAlertTransfer(tx, user.organizationId, transferId, "SENT", null)
-    await tx.auditLog.create({
-      data: {
-        organizationId: user.organizationId, userId: user.id,
-        action: "DISPATCH_TRANSFER", entity: "StockTransfer", entityId: transferId,
-        after: { items: transfer.items.map((item) => ({ itemId: item.itemId, quantity: Number(item.quantity) })) },
-      },
-    })
-  }, STOCK_TRANSACTION_OPTIONS)
+  await buatAlertTransfer(tx, user.organizationId, transferId, "SENT", null)
+  await tx.auditLog.create({
+    data: {
+      organizationId: user.organizationId, userId: user.id,
+      action: "DISPATCH_TRANSFER", entity: "StockTransfer", entityId: transferId,
+      after: { items: transfer.items.map((item) => ({ itemId: item.itemId, quantity: Number(item.quantity) })) },
+    },
+  })
 }
 
 /**

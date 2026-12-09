@@ -1,0 +1,54 @@
+# Pembersihan teks produksi
+
+`scripts/remove-uji.cjs` menghapus huruf pada kata utuh `uji` tanpa membedakan
+kapitalisasi. Bagian kata seperti `pengujian`, `menguji`, `Fuji`, atau `uji_1`
+tetap utuh. Spasi dan tanda baca dalam database juga tetap utuh; `[UJI]` menjadi
+`[]`, bukan dihapus seluruh penandanya.
+
+Skrip memproses kolom teks tampilan (termasuk nomor transaksi/batch/shift) dan
+nilai teks JSON, termasuk salinan nama/catatan di audit log. Primary key,
+foreign key, slug, alamat email, kredensial, tanggal, serta nama/path/URL lampiran
+dipertahankan. JSON diproses di PostgreSQL agar presisi angka dan tanggal tidak
+berubah akibat konversi JavaScript.
+
+Sebelum UPDATE, skrip mengunci penulisan selama transaksi dan meninjau trigger
+serta rules. Hanya trigger notifikasi dengan body yang sama persis dengan
+migrasi `20261128020000_notification_events` yang diterima. Trigger tersebut
+tetap aktif. Trigger/rule lain menghentikan proses sebelum perubahan data.
+
+Skrip membandingkan seluruh tabel sebelum/sesudah terhadap hasil yang diharapkan
+dengan `EXCEPT ALL` dua arah. Perbedaan lain, duplikasi nilai unik, atau error
+apa pun menyebabkan rollback. Tidak ada INSERT/DELETE pada tabel aplikasi.
+`createdAt`, tanggal awal data, tanggal opname, lampiran, angka, ID dan juga
+`updatedAt` tetap utuh. Default-nya melakukan UPDATE lalu ROLLBACK untuk menguji
+jalur yang sama dengan penerapan sesungguhnya. NOTIFY dari simulasi tidak dikirim.
+
+Jalankan dari root repo dengan konfigurasi produksi privat yang telah diverifikasi:
+
+```sh
+node scripts/remove-uji.cjs --env-file .env.hostinger.local --expected-host HOST_DATABASE_LANGSUNG
+node scripts/remove-uji.cjs --env-file .env.hostinger.local --expected-host HOST_DATABASE_LANGSUNG --apply --backup .local-backups/text-cleanup/before.jsonl
+```
+
+Penerapan memerlukan backup baru. File berisi data privat, dibuat dengan mode
+0600 di direktori 0700, dan tidak boleh masuk Git. Jangan gunakan ulang nama
+backup yang sudah ada. Laporan hanya mencetak tabel/kolom/jumlah, tanpa isi data
+atau kredensial. Kemunculan yang dilindungi dilaporkan melalui `preserved`.
+Tidak ada pembersihan otomatis saat build atau deploy.
+
+Pengujian `node --test tests/remove-uji.test.cjs` hanya menerima PostgreSQL lokal
+dan memakai schema sementara yang terisolasi dari data aplikasi.
+
+## Hasil penerapan produksi, 10 Desember 2026
+
+- Database produksi Neon dari konfigurasi Hostinger: 53 tabel, 7.716 record.
+- 6.972 record pada 13 tabel dibersihkan; 12 trigger notifikasi ditinjau.
+- Perbandingan seluruh tabel: 0 perbedaan di luar teks yang ditentukan.
+- Pemeriksaan ulang setelah COMMIT: 0 record yang masih perlu dibersihkan;
+  jumlah seluruh record tetap 7.716.
+- Dua kemunculan dilindungi: slug organisasi dan email pengguna. Nilai primary
+  key/foreign key yang mengandung bagian `uji` juga tetap utuh.
+- Backup privat: `.local-backups/remove-uji-20261210/before.jsonl` di workspace
+  asal. Backup tidak disertakan dalam commit.
+- Pengujian integrasi pembersihan, pemeriksaan teks aplikasi, ESLint, TypeScript
+  dan build produksi webpack lulus.

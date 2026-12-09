@@ -54,7 +54,7 @@ function tampilkanNomor(nomor?: string) {
 function jelaskanGagalWa(error: string | null) {
   const teks = error ?? ""
   if (/daftar izin|dimatikan di lingkungan/i.test(teks)) {
-    return "Nomor ini belum diizinkan menerima pesan selama masa uji aplikasi. Minta pengelola aplikasi menambahkan nomor ini."
+    return "Nomor ini belum diizinkan menerima pesan dari aplikasi. Minta pengelola aplikasi menambahkan nomor ini."
   }
   if (/Atur WhatsApp bisnis|Integrasi WhatsApp/i.test(teks)) {
     return "WhatsApp bisnis belum dihubungkan. Owner perlu mengaturnya di Pengaturan → Integrasi WhatsApp."

@@ -75,7 +75,7 @@ export function WhatsAppIntegrationSettings() {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: testPhone }),
       })
       const data = await response.json()
-      setTestResult(response.ok ? data.message : `Gagal: ${data.error ?? "Pesan uji belum dapat dikirim"}`)
+      setTestResult(response.ok ? data.message : `Gagal: ${data.error ?? "Pesan belum dapat dikirim"}`)
     } catch {
       setTestResult("Koneksi gagal. Periksa WhatsApp atau riwayat Fonnte sebelum mencoba lagi.")
     } finally {
@@ -157,7 +157,7 @@ export function WhatsAppIntegrationSettings() {
         <div className="divide-y divide-slate-100 border-t border-slate-100">
           {device?.configured && <details className="group/test">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2.5 text-sm font-medium text-slate-800"><Send className="h-4 w-4 text-slate-400" />Kirim pesan uji</span>
+              <span className="flex items-center gap-2.5 text-sm font-medium text-slate-800"><Send className="h-4 w-4 text-slate-400" />Kirim pesan</span>
               <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open/test:rotate-180" />
             </summary>
             <form onSubmit={(event) => { event.preventDefault(); void sendTest() }} className="space-y-3 pb-5">
@@ -209,7 +209,7 @@ export function WhatsAppIntegrationSettings() {
                       ["Autoreply", "Kosong"],
                     ].map(([label, value]) => <div key={label} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5"><dt className="min-w-0 text-slate-500">{label}</dt><dd className="font-medium text-slate-800">{value}</dd></div>)}
                   </dl>
-                  <p>Uji dengan membalas pesanan dari nomor supplier. Balasan hanya memperbarui pesanan; stok bertambah melalui <b>Barang Masuk</b>.</p>
+                  <p>Balas pesanan dari nomor supplier. Balasan hanya memperbarui pesanan; stok bertambah melalui <b>Barang Masuk</b>.</p>
                 </div>
               </details>
               {device.webhookConfigured && <details className="group/key">

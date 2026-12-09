@@ -1,10 +1,10 @@
--- Session-local helpers. Only the letters of the whole word are removed;
--- punctuation, whitespace and the rest of each value remain byte-for-byte.
+-- Session-local helpers. Remove the whole word and its leftover empty marker.
+-- Other punctuation, whitespace and values remain byte-for-byte.
 CREATE OR REPLACE FUNCTION pg_temp.pantau_clean_text(value text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT AS $fn$
   SELECT coalesce(string_agg(
     CASE WHEN part[1] ~ '://|@|^data:|^/uploads/' THEN part[1]
-      ELSE regexp_replace(part[1], '\muji\M', '', 'gi') END, '' ORDER BY ordinal), '')
+      ELSE replace(regexp_replace(part[1], '\muji\M', '', 'gi'), '[]', '') END, '' ORDER BY ordinal), '')
   FROM regexp_matches(value, '(\s+|\S+)', 'g') WITH ORDINALITY AS words(part, ordinal)
 $fn$;
 

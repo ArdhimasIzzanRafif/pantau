@@ -2,8 +2,9 @@
 
 `scripts/remove-uji.cjs` menghapus huruf pada kata utuh `uji` tanpa membedakan
 kapitalisasi. Bagian kata seperti `pengujian`, `menguji`, `Fuji`, atau `uji_1`
-tetap utuh. Spasi dan tanda baca dalam database juga tetap utuh; `[UJI]` menjadi
-`[]`, bukan dihapus seluruh penandanya.
+tetap utuh. Penanda kosong `[]` juga dihapus sesuai permintaan lanjutan pengguna.
+Spasi dan tanda baca lainnya dalam database tetap utuh. Nilai JSON berupa array
+kosong tetap dipertahankan; yang dihapus hanya `[]` di dalam nilai teks.
 
 Skrip memproses kolom teks tampilan (termasuk nomor transaksi/batch/shift) dan
 nilai teks JSON, termasuk salinan nama/catatan di audit log. Primary key,
@@ -52,3 +53,17 @@ dan memakai schema sementara yang terisolasi dari data aplikasi.
   asal. Backup tidak disertakan dalam commit.
 - Pengujian integrasi pembersihan, pemeriksaan teks aplikasi, ESLint, TypeScript
   dan build produksi webpack lulus.
+
+## Penghapusan penanda kosong, 10 Desember 2026
+
+Atas permintaan lanjutan pengguna, sisa penanda `[]` dihapus dari nilai teks.
+6.966 record pada 11 tabel diperbarui; jumlah seluruh record tetap 7.716.
+Verifikasi seluruh 53 tabel menunjukkan 0 perubahan di luar sasaran dan
+pemeriksaan ulang menemukan 0 record yang masih perlu dibersihkan. Semua tanggal,
+ID, lampiran, dan nilai JSON berupa array kosong tetap utuh. Pengujian integrasi
+dan ESLint lulus. API Hostinger pada dua outlet merespons HTTP 200, masing-masing
+dengan 154 item menu dan tanpa penanda kosong pada teks yang diperiksa.
+
+Backup privat terpisah disimpan di workspace asal:
+`.local-backups/remove-empty-markers-20261210/before.jsonl`.
+Perubahan data ini langsung terbaca oleh web hosting tanpa redeploy aplikasi.

@@ -27,12 +27,13 @@ test('cleanup preserves every other value, dates, IDs, attachments and row count
       CREATE TABLE "${schema}"."Untouched" (id text PRIMARY KEY, amount numeric)`);
     const payload = { name: 'UjI produk', sourceOrganizationName: '[UJI] Bisnis',
       id: 'uji-record', created_at: '2020-01-02T03:04:05.123456Z',
-      sourceFiles: ['UJI.csv'], attachmentName: 'UJI.pdf', imageUrl: '/uploads/UJI.png',
-      email: 'uji@example.com', assumptions: ['asumsi UJI'], nested: { notes: 'uji', quantity: 12.25 } };
+      sourceFiles: ['UJI.csv', '[].csv'], attachmentName: 'UJI.pdf', imageUrl: '/uploads/[]UJI.png',
+      email: 'uji@example.com', assumptions: ['asumsi UJI'],
+      nested: { notes: 'uji', quantity: 12.25, emptyList: [], literalMarker: '[]' } };
     await client.query(`INSERT INTO "${schema}"."Sample" VALUES
       ($1,$2,$3,$4,'2020-01-02 03:04:05.123456','2020-02-03 00:00:00.654321',
        '2020-01-01','2020-03-01',$5,'2020-01-02',123456789012345678.123456789,$6)`,
-    ['uji-record', '[UjI] Produk', 'uji UJI Uji uJi\n pengujian menguji diuji Fuji uji_1 uji2 éuji ujié; https://example.com/uji/a uji@example.com',
+    ['uji-record', '[UjI] Produk', 'uji UJI Uji uJi\n pengujian menguji diuji Fuji uji_1 uji2 éuji ujié; https://example.com/uji/[] uji@example.com []',
       'UJI-001', '/uploads/UJI.png', payload]);
     await client.query(`INSERT INTO "${schema}"."Untouched" VALUES ('keep', 123456789012345678.123456789)`);
     const snapshot = () => client.query(`SELECT to_jsonb(t)::text AS data FROM "${schema}"."Sample" t`);
@@ -50,11 +51,13 @@ test('cleanup preserves every other value, dates, IDs, attachments and row count
     const cleanedRaw = (await snapshot()).rows[0].data;
     const cleaned = JSON.parse(cleanedRaw);
     assert.equal(cleaned.id, 'uji-record');
-    assert.equal(cleaned.name, '[] Produk');
+    assert.equal(cleaned.name, ' Produk');
     assert.equal(cleaned.orderNumber, '-001');
-    assert.equal(cleaned.notes, '   \n pengujian menguji diuji Fuji uji_1 uji2 éuji ujié; https://example.com/uji/a uji@example.com');
+    assert.equal(cleaned.notes, '   \n pengujian menguji diuji Fuji uji_1 uji2 éuji ujié; https://example.com/uji/[] uji@example.com ');
     assert.equal(cleaned.payload.name, ' produk');
-    assert.equal(cleaned.payload.sourceOrganizationName, '[] Bisnis');
+    assert.equal(cleaned.payload.sourceOrganizationName, ' Bisnis');
+    assert.deepEqual(cleaned.payload.nested.emptyList, []);
+    assert.equal(cleaned.payload.nested.literalMarker, '');
     assert.deepEqual(cleaned.payload.assumptions, ['asumsi ']);
     for (const key of ['id', 'created_at', 'sourceFiles', 'attachmentName', 'imageUrl', 'email']) {
       assert.deepEqual(cleaned.payload[key], payload[key]);

@@ -25,6 +25,24 @@ const notificationMigration = fs.readFileSync(path.join(__dirname,
   '../prisma/migrations/20261128020000_notification_events/migration.sql'), 'utf8');
 const notificationBody = notificationMigration.split('LANGUAGE plpgsql AS $$')[1].split('$$;')[0].trim();
 
+async function reviewTriggersAndRules(client, schema) {
+  const triggers = (await client.query(`
+    SELECT c.relname AS table_name, t.tgname, t.tgenabled, p.prosrc,
+           pg_get_triggerdef(t.oid) AS definition
+    FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE n.nspname = $1 AND NOT t.tgisinternal ORDER BY c.relname, t.tgname`, [schema])).rows;
+  for (const trigger of triggers) {
+    if (trigger.tgname !== 'pantau_notification_change' || trigger.tgenabled !== 'O'
+        || trigger.prosrc.trim() !== notificationBody || !trigger.definition.includes(' AFTER ')) {
+      throw new Error(`Unreviewed trigger: ${trigger.table_name}.${trigger.tgname}`);
+    }
+  }
+  const rules = (await client.query('SELECT tablename, rulename FROM pg_rules WHERE schemaname = $1', [schema])).rows;
+  if (rules.length) throw new Error('Unreviewed database rules');
+  return triggers.length;
+}
+
 async function cleanDatabase(client, { schema = 'public', apply = false, backupFile } = {}) {
   await client.query('BEGIN');
   try {
@@ -35,20 +53,7 @@ async function cleanDatabase(client, { schema = 'public', apply = false, backupF
     if (!tables.length) throw new Error('No tables found');
     // Reads can continue. Prevent concurrent writes/DDL during the comparison.
     await client.query(`LOCK TABLE ${tables.map(t => `${quote(schema)}.${quote(t)}`).join(', ')} IN SHARE ROW EXCLUSIVE MODE`);
-    const triggers = (await client.query(`
-      SELECT c.relname AS table_name, t.tgname, t.tgenabled, p.prosrc,
-             pg_get_triggerdef(t.oid) AS definition
-      FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-      JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_proc p ON p.oid = t.tgfoid
-      WHERE n.nspname = $1 AND NOT t.tgisinternal ORDER BY c.relname, t.tgname`, [schema])).rows;
-    for (const trigger of triggers) {
-      if (trigger.tgname !== 'pantau_notification_change' || trigger.tgenabled !== 'O'
-          || trigger.prosrc.trim() !== notificationBody || !trigger.definition.includes(' AFTER ')) {
-        throw new Error(`Unreviewed trigger: ${trigger.table_name}.${trigger.tgname}`);
-      }
-    }
-    const rules = (await client.query('SELECT tablename, rulename FROM pg_rules WHERE schemaname = $1', [schema])).rows;
-    if (rules.length) throw new Error('Unreviewed database rules');
+    const reviewedTriggers = await reviewTriggersAndRules(client, schema);
     const columns = (await client.query(`
       SELECT c.table_name, c.column_name, c.data_type,
         EXISTS (SELECT 1 FROM information_schema.key_column_usage k
@@ -101,7 +106,7 @@ async function cleanDatabase(client, { schema = 'public', apply = false, backupF
     if (mismatches) throw new Error(`Verification failed: ${mismatches} unexpected row differences; rolling back`);
     await client.query(apply ? 'COMMIT' : 'ROLLBACK');
     return { mode: apply ? 'committed' : 'dry-run-rolled-back', tables: tables.length, totalRows,
-      reviewedTriggers: triggers.length, changedRows: changes.reduce((n, t) => n + t.rows, 0), changes, fields,
+      reviewedTriggers, changedRows: changes.reduce((n, t) => n + t.rows, 0), changes, fields,
       preserved, unexpectedDifferences: mismatches, backupFile };
   } catch (error) {
     await client.query('ROLLBACK');
@@ -130,5 +135,5 @@ async function main() {
   } finally { await client.end(); }
 }
 
-module.exports = { cleanDatabase, helperSql };
+module.exports = { cleanDatabase, helperSql, reviewTriggersAndRules };
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });

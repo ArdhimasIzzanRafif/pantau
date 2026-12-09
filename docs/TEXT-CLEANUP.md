@@ -67,3 +67,32 @@ dengan 154 item menu dan tanpa penanda kosong pada teks yang diperiksa.
 Backup privat terpisah disimpan di workspace asal:
 `.local-backups/remove-empty-markers-20261210/before.jsonl`.
 Perubahan data ini langsung terbaca oleh web hosting tanpa redeploy aplikasi.
+
+## Mengosongkan SKU dan Catatan Internal semua menu
+
+Permintaan lanjutan pengguna hanya mengosongkan isi kolom pada menu. Kolom
+tetap tersedia di aplikasi. Bahan baku dan riwayat audit tetap utuh.
+
+`scripts/clear-menu-metadata.cjs` mengatur `sku` dan `notes` menjadi SQL `NULL`
+hanya untuk `InventoryItem.isMenuItem = true`. Skrip memakai pemeriksaan trigger
+yang sama, backup privat, transaksi, dan perbandingan seluruh tabel dua arah.
+Default menjalankan simulasi UPDATE lalu ROLLBACK.
+
+```sh
+node scripts/clear-menu-metadata.cjs --env-file .env.hostinger.local --expected-host HOST_DATABASE_LANGSUNG
+node scripts/clear-menu-metadata.cjs --env-file .env.hostinger.local --expected-host HOST_DATABASE_LANGSUNG --apply --backup .local-backups/clear-menu-metadata/before.jsonl
+```
+
+Pengujian lokal: `node --test tests/clear-menu-metadata.test.cjs tests/remove-uji.test.cjs`.
+
+Penerapan produksi 10 Desember 2026 mengosongkan 96 SKU dan 154 Catatan Internal
+pada 154 menu. Seluruh 155 menu di database (termasuk satu menu bisnis lain
+yang sebelumnya sudah kosong) kini memiliki `sku = NULL` dan `notes = NULL`.
+Jumlah seluruh record tetap 7.716 pada 53 tabel, dan 0 perbedaan lain ditemukan.
+Pemeriksaan ulang setelah COMMIT menghasilkan 0 perubahan yang masih diperlukan.
+
+Endpoint menu web Hostinger diperiksa melalui dua halaman respons HTTP 200:
+154 menu Three Patties terverifikasi, semuanya memiliki SKU dan Catatan Internal
+kosong. Tiga pengujian integrasi/pemeriksaan teks dan ESLint lulus. Backup privat:
+`.local-backups/clear-menu-metadata-20261210/before.jsonl` di workspace asal.
+Perubahan ini langsung terlihat pada data yang dibaca web tanpa redeploy.

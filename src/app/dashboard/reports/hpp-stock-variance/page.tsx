@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import * as Select from "@radix-ui/react-select"
@@ -36,7 +37,7 @@ function formatRp(value: number) {
 }
 
 function formatPercent(value: number | null | undefined) {
-  return value == null ? "—" : `${value.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`
+  return value == null ? "—" : `${formatNumber(value)}%`
 }
 
 export default function HppStockVarianceReportPage() {

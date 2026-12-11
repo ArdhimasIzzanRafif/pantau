@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { WarningModal } from "@/components/ui/warning-modal"
 import { FormAlert } from "@/components/ui/form-alert"
@@ -1070,7 +1071,7 @@ export default function MenuPage() {
                                 className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full"
                               >
                                 {r.childItem.isTrackable
-                                  ? `${r.childItem.name} × ${formatQtyFromNumber(Number(r.quantity))} ${r.childItem.unit}`
+                                  ? `${r.childItem.name} × ${formatNumber(r.quantity)} ${r.childItem.unit}`
                                   : `${r.childItem.name} · via opname`}
                               </span>
                             ))}
@@ -1156,7 +1157,7 @@ export default function MenuPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {menu.recipeItems.map((recipeItem) => (
                           <span key={recipeItem.id} className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
-                            {recipeItem.childItem.name} × {formatQtyFromNumber(Number(recipeItem.quantity))} {recipeItem.childItem.unit}
+                            {recipeItem.childItem.name} × {formatNumber(recipeItem.quantity)} {recipeItem.childItem.unit}
                           </span>
                         ))}
                       </div>

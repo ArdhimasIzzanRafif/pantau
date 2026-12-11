@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useState, useEffect } from "react"
 import { ListPagination } from "@/components/ui/list-pagination"
 import { Search, Warehouse, Store, TrendingDown, AlertTriangle } from "lucide-react"
@@ -41,7 +42,6 @@ type ItemRow = {
 
 type Location = { id: string; name: string; type: string }
 const PAGE_SIZE = 5
-const stockNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 })
 
 /**
  * "250 dikunci untuk Outlet Cabang 2 (belum dikirim) · bebas 0" — stok yang
@@ -53,7 +53,7 @@ function InfoDikunci({ qty, dikunci, tujuan }: { qty: number; dikunci: number; t
   const bebas = Math.max(0, qty - dikunci)
   return (
     <p className="text-[10px] font-semibold text-indigo-600">
-      {stockNumber.format(dikunci)} dikunci untuk {tujuan.length ? tujuan.join(", ") : "transfer"} (belum dikirim) · bebas {stockNumber.format(bebas)}
+      {formatNumber(dikunci)} dikunci untuk {tujuan.length ? tujuan.join(", ") : "transfer"} (belum dikirim) · bebas {formatNumber(bebas)}
     </p>
   )
 }
@@ -397,7 +397,7 @@ export default function StokPage() {
                     {activeLocationId === "Semua" && (
                       <div className="shrink-0 rounded-xl bg-blue-50 px-3 py-2 text-right">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500">Total</p>
-                        <p className="text-base font-bold tabular-nums text-blue-800">{stockNumber.format(total)}</p>
+                        <p className="text-base font-bold tabular-nums text-blue-800">{formatNumber(total)}</p>
                       </div>
                     )}
                   </div>
@@ -415,11 +415,11 @@ export default function StokPage() {
                             </div>
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-slate-800">{loc.name}</p>
-                              <p className="text-[11px] text-slate-500">{min == null ? "Minimum belum diatur" : `Min. ${stockNumber.format(min)} ${item.unit}`}</p>
+                              <p className="text-[11px] text-slate-500">{min == null ? "Minimum belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}</p>
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className={`text-base font-bold tabular-nums ${qtyColor(qty, min)}`}>{stockNumber.format(qty)}</p>
+                            <p className={`text-base font-bold tabular-nums ${qtyColor(qty, min)}`}>{formatNumber(qty)}</p>
                             {low && <p className={`text-[10px] font-semibold ${qty === 0 ? "text-red-600" : "text-orange-600"}`}>{qty === 0 ? "Habis" : "Rendah"}</p>}
                             <InfoDikunci qty={qty} dikunci={item.reservedByLocation[loc.id] ?? 0} tujuan={item.reservedForByLocation[loc.id] ?? []} />
                           </div>
@@ -486,10 +486,10 @@ export default function StokPage() {
                               <td key={loc.id} className={`px-5 py-3.5 text-right ${qtyBg(qty, min)}`}>
                                 <div className="flex flex-col items-end gap-0.5">
                                   <span className={`text-[13px] ${qtyColor(qty, min)}`}>
-                                    {stockNumber.format(qty)}
+                                    {formatNumber(qty)}
                                   </span>
                                   <span className={`text-[10px] ${min == null ? "text-slate-300" : "text-slate-400"}`}>
-                                    {min == null ? "Min. belum diatur" : `Min. ${stockNumber.format(min)} ${item.unit}`}
+                                    {min == null ? "Min. belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}
                                   </span>
                                   <InfoDikunci qty={qty} dikunci={item.reservedByLocation[loc.id] ?? 0} tujuan={item.reservedForByLocation[loc.id] ?? []} />
                                 </div>
@@ -498,7 +498,7 @@ export default function StokPage() {
                           })}
                           {activeLocationId === "Semua" && (
                             <td className="px-5 py-3.5 text-right">
-                              <span className="text-[13px] font-bold text-slate-900">{stockNumber.format(total)}</span>
+                              <span className="text-[13px] font-bold text-slate-900">{formatNumber(total)}</span>
                             </td>
                           )}
                         </tr>

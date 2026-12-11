@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { AppPortal } from "@/components/ui/app-portal"
@@ -63,7 +64,7 @@ export type ActivePurchase = {
  */
 function progresSupplier(purchase: ActivePurchase) {
   const unit = purchase.item.unit
-  const angka = (value: number | null) => value == null ? null : Number(value).toLocaleString("id-ID")
+  const angka = (value: number | null) => value == null ? null : formatNumber(value)
   const diterima = Number(purchase.receivedQuantity)
   const dipesan = Number(purchase.quantity)
 
@@ -134,7 +135,7 @@ export function PurchaseOrderCard({ purchase }: { purchase: ActivePurchase }) {
   return <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
     <div className="flex items-center gap-3"><ShoppingCart className="h-5 w-5 shrink-0 text-blue-600" /><p className="text-sm font-semibold">{purchase.supplier.name} → {purchase.location.name}</p></div>
     <p className="text-xs font-semibold tracking-wide text-slate-400">{purchase.orderCode}</p>
-    <p className="text-sm font-semibold">{purchase.item.name} · Dipesan {Number(purchase.quantity).toLocaleString("id-ID")} {purchase.item.unit}</p>
+    <p className="text-sm font-semibold">{purchase.item.name} · Dipesan {formatNumber(purchase.quantity)} {purchase.item.unit}</p>
     {(() => {
       const progres = progresSupplier(purchase)
       return <>
@@ -300,11 +301,11 @@ export function WarehousePurchaseNeeds({ active, onSubmitted, children }: {
       <span className="shrink-0 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700">Perlu dibeli</span>
     </div>
     <div className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
-      <div><p className="text-xs text-slate-500">Tersedia</p><p className="mt-1 text-base font-semibold text-slate-900">{Number(need.availableQuantity).toLocaleString("id-ID")} <span className="text-xs font-normal text-slate-500">{need.unit}</span></p></div>
-      <div><p className="text-xs text-slate-500">{need.shortfallQuantity > 0 ? "Kekurangan outlet" : "Stok minimum"}</p><p className="mt-1 text-base font-semibold text-slate-900">{need.shortfallQuantity > 0 ? Number(need.shortfallQuantity).toLocaleString("id-ID") : need.thresholdConfigured ? Number(need.minStock).toLocaleString("id-ID") : "—"} <span className="text-xs font-normal text-slate-500">{need.shortfallQuantity > 0 || need.thresholdConfigured ? need.unit : ""}</span></p></div>
+      <div><p className="text-xs text-slate-500">Tersedia</p><p className="mt-1 text-base font-semibold text-slate-900">{formatNumber(need.availableQuantity)} <span className="text-xs font-normal text-slate-500">{need.unit}</span></p></div>
+      <div><p className="text-xs text-slate-500">{need.shortfallQuantity > 0 ? "Kekurangan outlet" : "Stok minimum"}</p><p className="mt-1 text-base font-semibold text-slate-900">{need.shortfallQuantity > 0 ? formatNumber(need.shortfallQuantity) : need.thresholdConfigured ? formatNumber(need.minStock) : "—"} <span className="text-xs font-normal text-slate-500">{need.shortfallQuantity > 0 || need.thresholdConfigured ? need.unit : ""}</span></p></div>
     </div>
     <p className="text-xs text-slate-500">Supplier <span className="ml-1 font-medium text-slate-800">{need.supplier?.name ?? "Belum diatur"}</span></p>
-    {need.onOrderQuantity > 0 && <p className="mt-2 text-xs text-blue-600">Sudah dipesan: {Number(need.onOrderQuantity).toLocaleString("id-ID")} {need.unit}</p>}
+    {need.onOrderQuantity > 0 && <p className="mt-2 text-xs text-blue-600">Sudah dipesan: {formatNumber(need.onOrderQuantity)} {need.unit}</p>}
     {!need.supplier && <p className="mt-2 text-xs text-amber-700">Tambahkan bahan ini pada tab Supplier untuk mulai memesan.</p>}
     <details className="group mt-3">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-xs font-medium text-slate-500 [&::-webkit-details-marker]:hidden">Rincian stok<ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /></summary>
@@ -320,7 +321,7 @@ export function WarehousePurchaseNeeds({ active, onSubmitted, children }: {
       ].map(([label, value]) => (
         <div key={label as string}>
           <dt className="text-slate-500">{label}</dt>
-          <dd className="mt-0.5 font-semibold text-slate-800">{Number(value).toLocaleString("id-ID")} {need.unit}</dd>
+          <dd className="mt-0.5 font-semibold text-slate-800">{formatNumber(value)} {need.unit}</dd>
         </div>
       ))}
     </dl>
@@ -401,15 +402,15 @@ export function WarehousePurchaseNeeds({ active, onSubmitted, children }: {
                     </div>
                   </div>
                   <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium leading-relaxed text-blue-700">
-                    Stok gudang {Number(need.quantity).toLocaleString("id-ID")} {need.unit}
-                    {need.thresholdConfigured ? ` · minimum ${Number(need.minStock).toLocaleString("id-ID")} ${need.unit}` : ""}
-                    {saran != null ? ` · saran ${saran.toLocaleString("id-ID")} ${satuan?.nama ?? need.unit}` : ""}
+                    Stok gudang {formatNumber(need.quantity)} {need.unit}
+                    {need.thresholdConfigured ? ` · minimum ${formatNumber(need.minStock)} ${need.unit}` : ""}
+                    {saran != null ? ` · saran ${formatNumber(saran)} ${satuan?.nama ?? need.unit}` : ""}
                   </div>
                   {Number(need.shortfallQuantity) > 0 && (
-                    <p className="text-xs text-amber-700">Kekurangan untuk outlet: {Number(need.shortfallQuantity).toLocaleString("id-ID")} {need.unit}</p>
+                    <p className="text-xs text-amber-700">Kekurangan untuk outlet: {formatNumber(need.shortfallQuantity)} {need.unit}</p>
                   )}
                   {satuan && valid != null && (
-                    <p className="text-xs text-blue-700">{valid.toLocaleString("id-ID")} {satuan.nama} = {(valid * satuan.isi).toLocaleString("id-ID", { maximumFractionDigits: 3 })} {need.unit}</p>
+                    <p className="text-xs text-blue-700">{formatNumber(valid)} {satuan.nama} = {formatNumber(valid * satuan.isi)} {need.unit}</p>
                   )}
                 </li>
               })}

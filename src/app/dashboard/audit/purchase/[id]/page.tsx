@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import {
@@ -72,7 +73,7 @@ const LABEL_STATUS: Record<string, string> = {
   ACTIVE: "Berjalan", FULFILLED: "Terpenuhi", FAILED: "Gagal", CANCELLED: "Dibatalkan",
 }
 
-const angka = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 3 })
+const angka = formatNumber
 const waktuPanjang = (nilai: string) => new Date(nilai).toLocaleString("id-ID", {
   day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
 })

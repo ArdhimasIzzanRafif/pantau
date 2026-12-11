@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   Building2,
@@ -100,7 +101,7 @@ type PurchaseRequest = {
 
 type WhatsAppDevice = { configured: boolean; connected: boolean; status: string | null; error: string | null }
 
-const jumlah = (value: number) => Number(value).toLocaleString("id-ID")
+const jumlah = (value: number) => formatNumber(value)
 
 /**
  * Dijanjikan, dikirim, dan diterima adalah tiga fakta berbeda: supplier bisa
@@ -612,7 +613,7 @@ export default function SuppliersPage() {
                             <span className="text-sm font-medium text-slate-800">{mapping.item.name}</span>
                             <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${mapping.priority === 1 ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-500"}`}>{mapping.priority === 1 ? "Utama" : `Urutan ${mapping.priority}`}</span>
                           </div>
-                          <p className="mt-1 text-xs text-slate-500">{mapping.location.name}{mapping.purchaseUnit && mapping.purchaseUnitSize != null && <> · 1 {mapping.purchaseUnit} = {Number(mapping.purchaseUnitSize).toLocaleString("id-ID")} {mapping.item.unit}</>}</p>
+                          <p className="mt-1 text-xs text-slate-500">{mapping.location.name}{mapping.purchaseUnit && mapping.purchaseUnitSize != null && <> · 1 {mapping.purchaseUnit} = {formatNumber(mapping.purchaseUnitSize)} {mapping.item.unit}</>}</p>
                         </div>
                         {canEdit && <div className="flex shrink-0 gap-1">
                           <button type="button" aria-label={`Atur bahan ${mapping.item.name} di ${mapping.location.name}`} aria-expanded={editMapping?.id === mapping.id} onClick={() => {
@@ -699,7 +700,7 @@ export default function SuppliersPage() {
                             </div>
                             {editMapping.purchaseUnit.trim() && Number(editMapping.purchaseUnitSize) > 0 && (
                               <p className="mt-2 text-[11px] text-slate-500">
-                                Contoh: pesan 2 {editMapping.purchaseUnit.trim()} = {(2 * Number(editMapping.purchaseUnitSize)).toLocaleString("id-ID")} {mapping.item.unit} masuk stok.
+                                Contoh: pesan 2 {editMapping.purchaseUnit.trim()} = {formatNumber(2 * Number(editMapping.purchaseUnitSize))} {mapping.item.unit} masuk stok.
                               </p>
                             )}
                           </div>
@@ -811,7 +812,7 @@ export default function SuppliersPage() {
                   <div key={request.id} className="space-y-3 p-4 sm:p-5">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <div className="font-semibold text-slate-900">{request.orderCode} · {request.item.name} · {Number(request.quantity).toLocaleString("id-ID")} {request.item.unit}</div>
+                        <div className="font-semibold text-slate-900">{request.orderCode} · {request.item.name} · {formatNumber(request.quantity)} {request.item.unit}</div>
                         <div className="mt-1 text-xs text-slate-500">{request.location.name} → {request.supplier.name}{request.supplier.phone ? ` · +${request.supplier.phone}` : ""}</div>
                         <div className="mt-1 text-xs text-slate-600">{quantityBreakdown(request)}</div>
                         <Link href={`/dashboard/audit/purchase/${request.id}`}

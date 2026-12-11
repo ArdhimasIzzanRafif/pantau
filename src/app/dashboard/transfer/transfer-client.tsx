@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useCanEdit, DISABLED_ACTION_CLASS, NO_EDIT_PERMISSION_TITLE } from "@/lib/use-can-edit"
@@ -682,7 +683,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
       const total = receiveModal.items.reduce((sum, item) => sum + item.sentQty, 0)
       ask({
         title: "Semua barang dicatat bermasalah?",
-        message: `Seluruh ${total.toLocaleString("id-ID")} barang akan dicatat rusak/tidak tiba dan TIDAK menambah stok outlet. Pastikan angka tidak salah kolom.`,
+        message: `Seluruh ${formatNumber(total)} barang akan dicatat rusak/tidak tiba dan TIDAK menambah stok outlet. Pastikan angka tidak salah kolom.`,
         confirmLabel: "Ya, memang semua bermasalah",
         cancelLabel: "Periksa lagi",
         danger: true,
@@ -1257,7 +1258,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
 
                   {t.status === "PENDING" && <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                     <p className="font-semibold">Stok di {t.fromLocation.name}</p>
-                    {t.items.map((item) => item.sourceQuantity != null && <p key={item.id}>{item.item.name}: <strong>{item.sourceQuantity.toLocaleString("id-ID")} {item.item.unit}</strong></p>)}
+                    {t.items.map((item) => item.sourceQuantity != null && <p key={item.id}>{item.item.name}: <strong>{formatNumber(item.sourceQuantity)} {item.item.unit}</strong></p>)}
                     <p className="text-slate-400">{manualPending ? "Stok akan berkurang saat barang dikirim." : "Saldo saat ini, belum dikurangi permintaan yang menunggu persetujuan."}</p>
                   </div>}
                   {t.approvalNotes && <p className="text-sm text-slate-600">{t.needRejectionSnapshot ? "Alasan penolakan" : "Catatan gudang"}: {t.approvalNotes}</p>}
@@ -1515,7 +1516,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                           : <input readOnly value={item.item.unit} className="mt-1 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3 text-base" />}
                         </label></div>
                         {item.item.packSize && item.item.packUnit && <p className="mt-2 text-xs text-slate-500">1 {item.item.packUnit} = {item.item.packSize} {item.item.unit}</p>}
-                        {parseTransferQuantity(dispatchBaseQuantity(item)) != null && <p className="mt-2 text-xs text-blue-700">Total kirim: {dispatchBaseQuantity(item).toLocaleString("id-ID")} {item.item.unit}</p>}
+                        {parseTransferQuantity(dispatchBaseQuantity(item)) != null && <p className="mt-2 text-xs text-blue-700">Total kirim: {formatNumber(dispatchBaseQuantity(item))} {item.item.unit}</p>}
                       </div>)}
                       {transfer.notes && <p className="text-sm text-slate-600">Catatan outlet: {transfer.notes}</p>}
                       {dispatchChanged && <p className="text-sm text-amber-700">Jumlah berubah dari permintaan. Jelaskan alasannya dalam catatan. Setelah outlet menerima barang, selisihnya tetap tercatat dan dilanjutkan saat stok gudang tersedia.</p>}
@@ -1525,7 +1526,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
                       {transfer.items.map((item) => (
                         <span key={item.id} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
                           <strong className="font-semibold text-slate-800">{item.item.name}</strong>
-                          {" · "}{Number(item.quantity).toLocaleString("id-ID")} {item.item.unit}
+                          {" · "}{formatNumber(item.quantity)} {item.item.unit}
                         </span>
                       ))}
                     </div>

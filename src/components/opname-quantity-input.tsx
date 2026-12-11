@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useId, useState } from "react"
 import { formatInventoryQuantity } from "@/lib/inventory-quantity"
 import { resolveOpnameQuantity, splitOpnameQuantity } from "@/lib/opname-quantity"
@@ -56,7 +57,7 @@ export function OpnameQuantityInput({ item, value, onCommit }: Props) {
         {input("loose", item.unit, size ? "Satuan lepas" : "Jumlah fisik")}
       </div>
       {error ? <p id={errorId} className="mt-2 text-xs leading-5 text-red-600">{error}</p>
-        : <p className="mt-2 text-xs text-slate-500">{total == null ? "Belum dihitung" : <>Total fisik <span className="font-semibold tabular-nums text-blue-600">{formatInventoryQuantity(total)} {item.unit}</span></>}</p>}
+        : <p className="mt-2 text-xs text-slate-500">{total == null ? "Belum dihitung" : <>Total fisik <span className="font-semibold tabular-nums text-blue-600">{formatNumber(total)} {item.unit}</span></>}</p>}
     </div>
   )
 }

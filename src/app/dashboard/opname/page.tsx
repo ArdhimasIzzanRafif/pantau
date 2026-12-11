@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber, formatRupiah } from "@/lib/utils"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -8,7 +9,7 @@ import { useLiveRefresh } from "@/lib/use-live-refresh"
 import { Pagination } from "@/components/ui/pagination"
 import { FormAlert } from "@/components/ui/form-alert"
 import { OpnameQuantityInput } from "@/components/opname-quantity-input"
-import { formatInventoryQuantity, parseInventoryQuantity } from "@/lib/inventory-quantity"
+import { parseInventoryQuantity } from "@/lib/inventory-quantity"
 import { splitOpnameQuantity } from "@/lib/opname-quantity"
 import { WarningModal } from "@/components/ui/warning-modal"
 import { AppDatePicker } from "@/components/ui/app-date-picker"
@@ -46,7 +47,7 @@ type OpnameListItem = {
 function formatPackBreakdown(quantity: number, item: InventoryItem) {
   if (!item.packSize || !item.packUnit) return ""
   const { packs, loose } = splitOpnameQuantity(quantity, Number(item.packSize))
-  return `= ${formatInventoryQuantity(packs)} ${item.packUnit}${loose > 0 ? ` + ${formatInventoryQuantity(loose)} ${item.unit}` : ""}`
+  return `= ${formatNumber(packs)} ${item.packUnit}${loose > 0 ? ` + ${formatNumber(loose)} ${item.unit}` : ""}`
 }
 
 function OpnameBusyDialog({ message, onClose }: { message: string; onClose: () => void }) {
@@ -125,7 +126,7 @@ export default function OpnamePage() {
   // Hitung mundur masa tenang; reset ke ~30 setiap ada aktivitas stok baru.
   const [activityLeft, setActivityLeft] = useState(0)
 
-  const formatRp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`
+  const formatRp = formatRupiah
 
   function localDateTimeParts(iso: string) {
     const value = new Date(iso)
@@ -912,7 +913,7 @@ export default function OpnamePage() {
                       <div className="min-w-0">
                         <p className="break-words font-semibold text-slate-900">{item.name}</p>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          {item.unit}{hasPack ? ` · 1 ${item.packUnit} = ${formatInventoryQuantity(Number(item.packSize))} ${item.unit}` : ""}{item.sku ? ` · ${item.sku}` : ""}
+                          {item.unit}{hasPack ? ` · 1 ${item.packUnit} = ${formatNumber(Number(item.packSize))} ${item.unit}` : ""}{item.sku ? ` · ${item.sku}` : ""}
                         </p>
                         {!item.isTrackable && (
                           <p className="mt-1 text-[11px] font-medium text-blue-600">Hanya memperbarui jumlah stok, tidak dihitung sebagai selisih</p>
@@ -922,7 +923,7 @@ export default function OpnamePage() {
                     </div>
                     {isOwner && (
                       <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
-                        Stok sistem <span className="font-semibold tabular-nums text-slate-900">{formatInventoryQuantity(sysQtyPcs)} {item.unit}</span>
+                        Stok sistem <span className="font-semibold tabular-nums text-slate-900">{formatNumber(sysQtyPcs)} {item.unit}</span>
                         {hasPack && sysQtyPcs > 0 && <p className="mt-1 text-slate-500">{formatPackBreakdown(sysQtyPcs, item)}</p>}
                       </div>
                     )}
@@ -976,7 +977,7 @@ export default function OpnamePage() {
                           <div className="text-xs text-slate-400">
                             {item.unit}
                             {hasPack && (
-                              <span className="ml-1.5 text-blue-600">1 {item.packUnit} = {formatInventoryQuantity(Number(item.packSize))} {item.unit}</span>
+                              <span className="ml-1.5 text-blue-600">1 {item.packUnit} = {formatNumber(Number(item.packSize))} {item.unit}</span>
                             )}
                             {item.sku ? ` · ${item.sku}` : ""}
                           </div>
@@ -986,7 +987,7 @@ export default function OpnamePage() {
                         </td>
                         {isOwner && (
                           <td className="px-4 py-4 text-right align-middle">
-                            <div className="font-semibold tabular-nums text-slate-900">{formatInventoryQuantity(sysQtyPcs)} <span className="text-xs font-normal text-slate-500">{item.unit}</span></div>
+                            <div className="font-semibold tabular-nums text-slate-900">{formatNumber(sysQtyPcs)} <span className="text-xs font-normal text-slate-500">{item.unit}</span></div>
                             {hasPack && item.packSize && sysQtyPcs > 0 && (
                               <div className="mt-1 text-xs leading-5 text-slate-500">{formatPackBreakdown(sysQtyPcs, item)}</div>
                             )}

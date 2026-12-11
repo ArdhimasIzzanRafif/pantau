@@ -9,7 +9,7 @@ import {
   ArrowDown, ArrowUp, CalendarDays, ChevronDown, Layers3, Loader2,
   MapPin, PackageSearch, UserRound,
 } from "lucide-react"
-import { getRoleName } from "@/lib/utils"
+import { getRoleName, formatNumber } from "@/lib/utils"
 import { stockMovementPresentation } from "@/lib/stock-movement-presentation"
 import { StockBalanceChart } from "./stock-balance-chart"
 
@@ -204,7 +204,7 @@ function StockCardContent() {
   }
 
   const selectedUnit = useMemo(() => items.find((item) => item.id === itemId)?.unit ?? "unit", [items, itemId])
-  const fmt = (value: number | string) => Number(value).toLocaleString("id-ID", { maximumFractionDigits: 3 })
+  const fmt = formatNumber
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">

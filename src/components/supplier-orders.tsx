@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { FileText, MessageCircle, PackageCheck, RotateCcw, Search, Plus } from "lucide-react"
@@ -218,7 +219,7 @@ export function SupplierOrders({ canManage, refreshKey, infoBaris, busyId, onDec
                         : line.supplierReplyStatus === "NEEDS_REVIEW"
                           ? "Tinjau balasan supplier sebelum beralih."
                           : line.supplierReplyStatus === "PARTIAL" && line.promisedQuantity != null
-                            ? `Terima dahulu ${Number(line.promisedQuantity).toLocaleString("id-ID")} ${line.item.unit} yang disanggupi supplier.`
+                            ? `Terima dahulu ${formatNumber(line.promisedQuantity)} ${line.item.unit} yang disanggupi supplier.`
                           : "Supplier sudah menyanggupi atau mengirim bahan ini."}
                     </p>
                   )}

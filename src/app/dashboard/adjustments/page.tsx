@@ -5,7 +5,7 @@ import {
   AlertTriangle, CalendarClock, Camera, ChevronDown, ClipboardMinus, Gift, ImageIcon,
   Loader2, MapPin, PackageX, Plus, SearchX, Trash2, TrendingDown, User, X,
 } from "lucide-react"
-import { getRoleName } from "@/lib/utils"
+import { getRoleName, formatNumber } from "@/lib/utils"
 import { compressImage } from "@/lib/compress-image"
 import { useCanEdit, DISABLED_ACTION_CLASS, NO_EDIT_PERMISSION_TITLE } from "@/lib/use-can-edit"
 import { useLiveRefresh } from "@/lib/use-live-refresh"
@@ -206,7 +206,7 @@ export default function AdjustmentsPage() {
     else groups.push({ heading, rows: [row] })
     return groups
   }, [])
-  const formatQty = (value: number | string) => Number(value).toLocaleString("id-ID", { maximumFractionDigits: 3 })
+  const formatQty = formatNumber
   const selectedItem = items.find((item) => item.id === itemId)
   const totalLoss = adjustments.reduce((sum, row) => sum + Number(row.totalCost ?? 0), 0)
 

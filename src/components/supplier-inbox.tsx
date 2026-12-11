@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Inbox, Paperclip } from "lucide-react"
 import { Pagination } from "@/components/ui/pagination"
@@ -32,7 +33,7 @@ type Data = { items: Pesan[]; total: number; pages: number; counts: { review: nu
 const waktu = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })
 const LABEL: Record<Perintah, string> = { READY: "Siap", PARTIAL: "Sebagian", UNAVAILABLE: "Kosong", SHIPPED: "Sudah dikirim" }
 const satuan = (line: Baris) => line.inputUnit ?? line.item.unit
-const fmt = (n: number | string) => Number(n).toLocaleString("id-ID", { maximumFractionDigits: 3 })
+const fmt = formatNumber
 
 function ringkasPerintah(order: Pesanan, perintah: PerintahBaris[]) {
   return perintah.map((p) => {

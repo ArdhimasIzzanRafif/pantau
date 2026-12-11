@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, ArrowLeftRight, Package } from "lucide-react"
@@ -164,28 +165,28 @@ export default function TransferDetailPage() {
                   <Package className="w-3.5 h-3.5 text-slate-300 shrink-0" />
                   <div className="min-w-0">
                     <span className="text-sm text-slate-800">{i.item.name}</span>
-                    {i.requestedQuantity != null && <p className="mt-1 text-xs text-slate-500">Diminta outlet: {Number(i.requestedQuantity)} {i.item.unit}</p>}
-                    {i.requestedQuantity != null && data.status !== "PENDING" && data.status !== "REJECTED" && sent < Number(i.requestedQuantity) && <p className="mt-1 text-xs text-amber-700">Belum dikirim: {Number((Number(i.requestedQuantity) - sent).toFixed(3))} {i.item.unit}. Pengiriman berikutnya memerlukan permintaan baru.</p>}
+                    {i.requestedQuantity != null && <p className="mt-1 text-xs text-slate-500">Diminta outlet: {formatNumber(i.requestedQuantity)} {i.item.unit}</p>}
+                    {i.requestedQuantity != null && data.status !== "PENDING" && data.status !== "REJECTED" && sent < Number(i.requestedQuantity) && <p className="mt-1 text-xs text-amber-700">Belum dikirim: {formatNumber(Number(i.requestedQuantity) - sent)} {i.item.unit}. Pengiriman berikutnya memerlukan permintaan baru.</p>}
                   </div>
                 </div>
                 {isReceived ? (
                   <>
                     <span className="w-24 text-right text-sm text-slate-500">
-                      {sent} {i.item.unit}
+                      {formatNumber(sent)} {i.item.unit}
                     </span>
                     <span className="w-20 text-right text-sm font-semibold text-emerald-700">
-                      {good} {i.item.unit}
+                      {formatNumber(good)} {i.item.unit}
                     </span>
                     <span className={`w-20 text-right text-sm font-semibold ${damaged > 0 ? "text-amber-600" : "text-slate-400"}`}>
-                      {damaged > 0 ? `${damaged} ${i.item.unit}` : "—"}
+                      {damaged > 0 ? `${formatNumber(damaged)} ${i.item.unit}` : "—"}
                     </span>
                     <span className={`w-24 text-right text-sm font-semibold ${missing > 0 ? "text-red-500" : "text-slate-400"}`}>
-                      {missing > 0 ? `${missing} ${i.item.unit}` : "—"}
+                      {missing > 0 ? `${formatNumber(missing)} ${i.item.unit}` : "—"}
                     </span>
                   </>
                 ) : (
                   <span className="w-28 text-right text-sm font-semibold text-slate-800">
-                    {data.needRejectionSnapshot ? "—" : `${sent} ${i.item.unit}`}
+                    {data.needRejectionSnapshot ? "—" : `${formatNumber(sent)} ${i.item.unit}`}
                   </span>
                 )}
               </div>

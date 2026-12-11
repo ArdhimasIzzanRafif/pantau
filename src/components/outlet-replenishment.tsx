@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { AppPortal } from "@/components/ui/app-portal"
@@ -47,7 +48,7 @@ function NeedTimestamps({ need }: { need: Need }) {
 }
 
 type Isian = { qty: string; unit: "base" | "pack" }
-const fmt = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 3 })
+const fmt = formatNumber
 
 /** Hitungan jumlah kebutuhan yang diketik PIC outlet. */
 function hitungBaris(need: Need, isian: Isian) {
@@ -462,7 +463,7 @@ export function OutletReplenishment({ onSubmitted, active = true, refreshKey = 0
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700"><Clock className="h-3 w-3" />Menunggu diisi outlet</span>
             <p className="text-sm font-semibold text-slate-800">{need.itemName}</p>
             <p className="text-sm text-slate-500">Sisa {need.quantity} {need.unit} · Ambang {need.minStock} {need.unit}</p>
-            {need.warehouseQuantity != null && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">Stok gudang: <strong>{need.warehouseQuantity.toLocaleString("id-ID")} {need.unit}</strong></p>}
+            {need.warehouseQuantity != null && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">Stok gudang: <strong>{formatNumber(need.warehouseQuantity)} {need.unit}</strong></p>}
             <NeedTimestamps need={need} />
             <p className="text-xs leading-5 text-slate-500">Isi jumlah yang dibutuhkan outlet. Gudang akan memeriksa stok dan menyiapkan pengiriman.</p>
             <div className="flex gap-2">{need.activeTransferId ? <Link className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-blue-600" href={`/dashboard/audit/transfer/${need.activeTransferId}`}>Lihat permintaan aktif</Link>
@@ -516,7 +517,7 @@ export function OutletReplenishment({ onSubmitted, active = true, refreshKey = 0
             </dl>
             <p className="mt-2 text-xs text-slate-500">Gudang asal dan outlet tujuan sudah ditentukan dari kebutuhan ini.</p>
             <p className="mt-2">Sisa stok outlet: {selected.quantity} {selected.unit}</p>
-            {selected.warehouseQuantity != null && <p className="mt-1">Stok gudang: <strong>{selected.warehouseQuantity.toLocaleString("id-ID")} {selected.unit}</strong></p>}
+            {selected.warehouseQuantity != null && <p className="mt-1">Stok gudang: <strong>{formatNumber(selected.warehouseQuantity)} {selected.unit}</strong></p>}
             <p className="mt-1 text-xs text-slate-500">Ketersediaan gudang diperiksa lagi saat permintaan diajukan dan saat gudang menyetujuinya.</p>
             <NeedTimestamps need={selected} />
           </div>
@@ -540,8 +541,8 @@ export function OutletReplenishment({ onSubmitted, active = true, refreshKey = 0
               </div>
             </div>
             {hasPack && <p className="text-xs text-slate-500">1 {selected.packUnit} = {selected.packSize} {selected.unit}</p>}
-            {quantity && Number.isFinite(baseQuantity) && baseQuantity > 0 && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-700">Total kebutuhan: <strong>{baseQuantity.toLocaleString("id-ID", { maximumFractionDigits: 3 })} {selected.unit}</strong></p>}
-            {stokTersedia != null && <p className="text-xs text-slate-500">Stok gudang tersedia saat ini: <strong>{stokTersedia.toLocaleString("id-ID", { maximumFractionDigits: 3 })} {selected.unit}</strong>{selected.warehouseQuantity != null && selected.warehouseQuantity > stokTersedia ? ` (sebagian stok sudah direservasi)` : ""}.</p>}
+            {quantity && Number.isFinite(baseQuantity) && baseQuantity > 0 && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-700">Total kebutuhan: <strong>{formatNumber(baseQuantity)} {selected.unit}</strong></p>}
+            {stokTersedia != null && <p className="text-xs text-slate-500">Stok gudang tersedia saat ini: <strong>{formatNumber(stokTersedia)} {selected.unit}</strong>{selected.warehouseQuantity != null && selected.warehouseQuantity > stokTersedia ? ` (sebagian stok sudah direservasi)` : ""}.</p>}
             {stokGudangHabis && <p role="alert" className="text-sm font-medium text-red-600">Stok gudang sudah tidak tersedia. Muat ulang halaman.</p>}
             </>}
           </div>

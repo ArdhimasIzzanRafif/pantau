@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
@@ -99,7 +100,7 @@ const EMPTY_ROW: Row = {
 function formatQty(value: number | string) {
   const qty = Number(value)
   if (!Number.isFinite(qty)) return "0"
-  return qty.toLocaleString("id-ID", { maximumFractionDigits: 3 })
+  return formatNumber(qty)
 }
 
 function parseRupiahInput(value: string) {
@@ -1043,7 +1044,7 @@ export default function GoodsReceiptPage() {
               <article key={t.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">{t.fromLocation.name} → {t.toLocation.name}</p>
-                  <p className="mt-1 text-sm text-slate-700">{t.items.map((i) => `${i.item.name} ${Number(i.quantity).toLocaleString("id-ID")} ${i.item.unit}`).join(" · ")}</p>
+                  <p className="mt-1 text-sm text-slate-700">{t.items.map((i) => `${i.item.name} ${formatNumber(i.quantity)} ${i.item.unit}`).join(" · ")}</p>
                   {t.sentAt && <p className="mt-1 text-xs text-slate-500">Dikirim {new Date(t.sentAt).toLocaleString("id-ID")}</p>}
                 </div>
                 <Link href={`/dashboard/transfer?transferId=${t.id}`}

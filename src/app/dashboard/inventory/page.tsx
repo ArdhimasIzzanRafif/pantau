@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber, formatRupiah } from "@/lib/utils"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Pagination } from "@/components/ui/pagination"
 import { FormAlert } from "@/components/ui/form-alert"
@@ -444,7 +445,7 @@ export default function InventoryPage() {
   }
 
   const formatRp = (n: number | null) =>
-    n == null ? "—" : `Rp ${n.toLocaleString("id-ID")}`
+    n == null ? "—" : formatRupiah(n)
 
   const uniqueCategories = serverCategories
   const allCategories = ["Semua", ...uniqueCategories]
@@ -546,7 +547,7 @@ export default function InventoryPage() {
                           {item.unit}
                           {item.packSize && item.packUnit && (
                             <span className="ml-1.5 bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded-md text-[10px]">
-                              1 {item.packUnit} = {formatInventoryQuantity(item.packSize)} {item.unit}
+                              1 {item.packUnit} = {formatNumber(item.packSize)} {item.unit}
                             </span>
                           )}
                         </div>
@@ -653,7 +654,7 @@ export default function InventoryPage() {
                           <span>{item.unit}</span>
                           {item.packSize && item.packUnit && (
                             <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-600">
-                              1 {item.packUnit} = {formatInventoryQuantity(item.packSize)} {item.unit}
+                              1 {item.packUnit} = {formatNumber(item.packSize)} {item.unit}
                             </span>
                           )}
                         </div>
@@ -1018,7 +1019,7 @@ export default function InventoryPage() {
                     </div>
                     {hasCompletePackaging && (
                       <p className="rounded-xl bg-blue-50 px-3 py-2.5 text-xs font-medium text-blue-700 sm:col-span-2">
-                        1 {form.packUnit} = {formatInventoryQuantity(parsedPackSize!)} {form.unit}{form.unit === "kg" ? ` (${formatInventoryQuantity(parsedPackSize! * 1000)} gram)` : ""}
+                        1 {form.packUnit} = {formatNumber(parsedPackSize!)} {form.unit}{form.unit === "kg" ? ` (${formatNumber(parsedPackSize! * 1000)} gram)` : ""}
                       </p>
                     )}
                   </div>
@@ -1200,7 +1201,7 @@ export default function InventoryPage() {
                       tinggi form bertambah dan isinya tergeser di tengah pengetikan. */}
                   {hasCompletePackaging && (
                     <div className="text-xs leading-relaxed text-blue-600">
-                      Nilai lokasi juga dikonversi ke satuan dasar saat disimpan: 1 {form.packUnit} = {formatInventoryQuantity(parsedPackSize!)} {form.unit}.
+                      Nilai lokasi juga dikonversi ke satuan dasar saat disimpan: 1 {form.packUnit} = {formatNumber(parsedPackSize!)} {form.unit}.
                     </div>
                   )}
                 </div>

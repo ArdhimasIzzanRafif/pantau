@@ -17,11 +17,18 @@ export function formatRupiah(amount: number | string | null | undefined): string
   }).format(num)
 }
 
+const displayNumber = new Intl.NumberFormat("id-ID", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+/** Presentation only; retain the original quantity/cost for calculations and editing. */
 export function formatNumber(num: number | string | null | undefined): string {
   if (num === null || num === undefined) return "0"
   const n = typeof num === "string" ? parseFloat(num) : num
   if (isNaN(n)) return "0"
-  return new Intl.NumberFormat("id-ID").format(n)
+  const display = displayNumber.format(n)
+  return display === "-0" ? "0" : display
 }
 
 export function getRoleName(role: string): string {

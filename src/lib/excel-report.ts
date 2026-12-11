@@ -138,6 +138,8 @@ export async function createStyledExcelReport({
         cell.numFmt = '"Rp" #,##0'
       } else if (integerColumns.has(columnNumber) && typeof cell.value === "number") {
         cell.numFmt = "#,##0"
+      } else if (typeof cell.value === "number") {
+        cell.numFmt = Number.isInteger(cell.value) ? "#,##0" : "#,##0.00"
       }
     })
 

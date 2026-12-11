@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { InfoCard, InfoRow, InfoNote } from "@/components/ui/info-card"
@@ -157,10 +158,10 @@ export default function ReceiptDetailPage() {
               </div>
               <div className="text-right">
                 <div className="text-sm font-semibold text-slate-800">
-                  {i.purchaseQuantity} {i.purchaseUnit}
+                  {formatNumber(i.purchaseQuantity)} {i.purchaseUnit}
                 </div>
                 {i.purchaseUnit !== i.item.unit && (
-                  <div className="text-xs text-slate-400 mt-0.5">{i.quantity} {i.item.unit} masuk stok</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{formatNumber(i.quantity)} {i.item.unit} masuk stok</div>
                 )}
               </div>
             </div>

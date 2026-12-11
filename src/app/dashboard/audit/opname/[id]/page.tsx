@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { InfoRow, InfoNote } from "@/components/ui/info-card"
@@ -159,16 +160,16 @@ export default function OpnameDetailPage() {
                   <div className="truncate text-sm text-slate-800" title={i.item.name}>{i.item.name}</div>
                   {i.notes && <div className="truncate text-xs text-slate-400 mt-0.5" title={i.notes}>{i.notes}</div>}
                 </div>
-                <span className="min-w-0 truncate text-right text-sm text-slate-500">{Number(i.systemQty)} {i.item.unit}</span>
+                <span className="min-w-0 truncate text-right text-sm text-slate-500">{formatNumber(i.systemQty)} {i.item.unit}</span>
                 <div className="min-w-0 text-right">
                   <div className={`truncate text-sm font-medium ${
                     !isSupervisor && hasGap ? (diff! < 0 ? "text-red-600" : "text-green-600") : "text-slate-800"
                   }`}>
-                    {i.physicalQty !== null ? `${i.physicalQty} ${i.item.unit}` : "—"}
+                    {i.physicalQty !== null ? `${formatNumber(i.physicalQty)} ${i.item.unit}` : "—"}
                   </div>
                   {!isSupervisor && hasGap && (
                     <div className={`truncate text-xs ${diff! < 0 ? "text-red-400" : "text-green-400"}`}>
-                      {diff! > 0 ? "+" : ""}{diff}
+                      {diff! > 0 ? "+" : ""}{formatNumber(diff)}
                       {diff! < 0 && Number(i.estimatedLoss) > 0 && (
                         <span className="ml-1">({formatRp(Number(i.estimatedLoss))})</span>
                       )}

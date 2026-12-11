@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useMemo } from "react"
 import { Activity, PackageSearch } from "lucide-react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
@@ -23,7 +24,6 @@ type Props = {
   loading: boolean
 }
 
-const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 })
 const date = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" })
 const calendarDay = new Intl.DateTimeFormat("id-ID", { year: "numeric", month: "numeric", day: "numeric", timeZone: "Asia/Jakarta" })
 const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
@@ -75,7 +75,7 @@ export function StockBalanceChart({ item, movements, movementLabels, page, pages
                   tickFormatter={value => sameDay ? time.format(Number(value)) : date.format(Number(value))}
                   tick={{ fontSize: 11, fill: "#94a3b8" }} minTickGap={40} tickMargin={10} axisLine={false} tickLine={false} />
                 <YAxis domain={[(minimum: number) => Math.min(0, minimum), "auto"]}
-                  tickFormatter={value => number.format(Number(value))} width={64}
+                  tickFormatter={value => formatNumber(Number(value))} width={64}
                   tick={{ fontSize: 11, fill: "#94a3b8" }} tickMargin={8} axisLine={false} tickLine={false} />
                 <Tooltip content={({ active, payload }) => {
                   const point = payload?.[0]?.payload as (typeof points)[number] | undefined
@@ -84,7 +84,7 @@ export function StockBalanceChart({ item, movements, movementLabels, page, pages
                     <p className="text-slate-400">{fullDate.format(point.timestamp)} WIB</p>
                     <p className="mt-1.5 font-semibold text-slate-800">{movementLabels[point.type] ?? point.type}</p>
                     <p className="mt-0.5 text-slate-500">{point.location.name}{!point.affectsBalance ? " · memo, saldo tetap" : ""}</p>
-                    <p className="mt-2 font-bold tabular-nums text-blue-600">Saldo: {number.format(point.runningBalance)} {item.unit}</p>
+                    <p className="mt-2 font-bold tabular-nums text-blue-600">Saldo: {formatNumber(point.runningBalance)} {item.unit}</p>
                   </div>
                 }} />
                 <Line dataKey="runningBalance" name="Saldo stok" type="stepAfter" stroke="#2563eb" strokeWidth={2.5}

@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/lib/utils"
 import { useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, CheckCircle, Clock, Lock, PackageCheck, ShoppingCart, Truck, X } from "lucide-react"
@@ -50,7 +51,7 @@ export type PesananSupplier = {
   _count?: { documents: number }
 }
 
-const angka = (value: string | number | null) => value == null ? "-" : Number(value).toLocaleString("id-ID", { maximumFractionDigits: 3 })
+const angka = (value: string | number | null) => value == null ? "-" : formatNumber(value)
 
 // Warna & ikon mengikuti kartu transfer: kotak ikon dan badge status sewarna.
 const gayaKelompok: Record<PesananSupplier["kelompok"], { badge: string; kotak: string; ikon: string; Ikon: typeof Clock }> = {

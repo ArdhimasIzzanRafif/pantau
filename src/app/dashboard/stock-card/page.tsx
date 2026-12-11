@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { getRoleName } from "@/lib/utils"
 import { stockMovementPresentation } from "@/lib/stock-movement-presentation"
+import { StockBalanceChart } from "./stock-balance-chart"
 
 type Item = { id: string; name: string; sku: string | null; unit: string; isTrackable: boolean }
 type Location = { id: string; name: string }
@@ -287,6 +288,9 @@ function StockCardContent() {
               </div>
             </div>
           )}
+
+          <StockBalanceChart item={data.item} movements={data.movements} movementLabels={MOVEMENT_LABELS}
+            page={data.page} pages={data.pages} truncated={data.truncated} loading={loadingMore} />
 
           <div ref={movementRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-100/60">
             <div className="flex flex-col items-start justify-between gap-2 border-b border-slate-100 px-4 py-3.5 min-[380px]:flex-row min-[380px]:items-center sm:px-5">

@@ -36,6 +36,7 @@ import { DiscountScheduleFields } from "@/components/discount-schedule-fields"
 import { ListPagination } from "@/components/ui/list-pagination"
 import { compressImage } from "@/lib/compress-image"
 import { parseInventoryDecimal, parseInventoryQuantity } from "@/lib/inventory-quantity"
+import { parseModifierQuantity } from "@/lib/modifier-quantity"
 
 function formatRpInput(val: string) {
   const digits = val.replace(/\D/g, "")
@@ -781,15 +782,15 @@ export default function MenuPage() {
     if (localModGroups.some((group) => group.options.some((option) =>
       option.recipeItems.some((recipeItem) =>
         !recipeItem.itemId
-        || (isRecipeQtyUsed(recipeItem.itemId) && !(Number(parseQtyInput(recipeItem.quantity)) > 0))
+        || (isRecipeQtyUsed(recipeItem.itemId) && !Number(parseQtyInput(recipeItem.quantity)))
       )
     ))) issues.push("Bahan dan jumlah pemakaian modifier harus dilengkapi")
     const quantities = [
-      ...validRecipe.filter(line => isRecipeQtyUsed(line.childItemId)).map(line => ({ name: getIngredient(line.childItemId)?.name ?? "bahan", quantity: line.quantity })),
-      ...localModGroups.flatMap(group => group.options.flatMap(option => option.recipeItems.filter(line => isRecipeQtyUsed(line.itemId)).map(line => ({ name: getIngredient(line.itemId)?.name ?? "bahan modifier", quantity: line.quantity })))),
+      ...validRecipe.filter(line => isRecipeQtyUsed(line.childItemId)).map(line => ({ name: getIngredient(line.childItemId)?.name ?? "bahan", quantity: line.quantity, modifier: false })),
+      ...localModGroups.flatMap(group => group.options.flatMap(option => option.recipeItems.filter(line => isRecipeQtyUsed(line.itemId)).map(line => ({ name: getIngredient(line.itemId)?.name ?? "bahan modifier", quantity: line.quantity, modifier: true })))),
     ]
     for (const line of quantities) {
-      try { parseInventoryQuantity(line.quantity, `Jumlah ${line.name}`) }
+      try { (line.modifier ? parseModifierQuantity : parseInventoryQuantity)(line.quantity, `Jumlah ${line.name}`) }
       catch (error) { issues.push(error instanceof Error ? error.message : "Jumlah bahan tidak valid") }
     }
     if (issues.length > 0) {
@@ -1929,7 +1930,7 @@ export default function MenuPage() {
                               <div className={`mt-2 border-t border-slate-200/70 pt-2 ${openOptionStock.includes(o._key) ? "" : "hidden"}`}>
                                 <div className="flex items-center justify-between gap-2 mb-1.5">
                                   <span className="text-[11px] font-medium text-slate-500">
-                                    {o.recipeItems.length > 0 ? "Stok otomatis berkurang" : "Tidak mengurangi stok"}
+                                    {o.recipeItems.length > 0 ? "Perubahan takaran: positif menambah, minus mengurangi bahan resep" : "Tidak mengubah takaran bahan"}
                                   </span>
                                   <button type="button" onClick={() => addLocalModRecipe(gi, oi)}
                                     className="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
@@ -1966,7 +1967,7 @@ export default function MenuPage() {
                                       value={recipeItem.quantity}
                                       onCommit={(value) => updateLocalModRecipe(gi, oi, recipeIdx, { quantity: value })}
                                       className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 text-center text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-400"
-                                      aria-label="Jumlah stok yang dipotong"
+                                      aria-label="Perubahan jumlah bahan resep"
                                     />
                                     <span className="truncate text-xs text-slate-400" title={getIngredientUnit(recipeItem.itemId) || "unit"}>
                                       {getIngredientUnit(recipeItem.itemId) || "unit"}

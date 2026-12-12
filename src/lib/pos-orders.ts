@@ -300,12 +300,16 @@ export async function assertPricedStockAvailable(
   }
 
   if (requirements.size === 0) return
+  if ([...requirements.values()].some(quantity => quantity < 0)) {
+    throw new OrderValidationError("Modifier mengurangi bahan melebihi takaran resep. Periksa pilihan pesanan.")
+  }
   const balances = await tx.stockBalance.findMany({
     where: { locationId: input.locationId, itemId: { in: [...requirements.keys()] } },
     include: { item: { select: { name: true } } },
   })
   const balanceMap = new Map(balances.map((balance) => [balance.itemId, balance]))
   for (const [itemId, needed] of requirements) {
+    if (needed === 0) continue
     const balance = balanceMap.get(itemId)
     const available = Number(balance?.quantity ?? 0)
     if (available < needed) {
@@ -424,7 +428,12 @@ export async function deductOrderStock(
   let cogsAmount = 0
   let cogsComplete = requirements.size > 0
 
+  if ([...requirements.values()].some(requirement => requirement.quantity < 0)) {
+    throw new OrderValidationError("Modifier mengurangi bahan melebihi takaran resep. Periksa pilihan pesanan.")
+  }
+
   for (const [itemId, requirement] of requirements) {
+    if (requirement.quantity === 0) continue
     if (!requirement.isTrackable) {
       if (requirement.costPrice == null) cogsComplete = false
       else cogsAmount += requirement.quantity * requirement.costPrice

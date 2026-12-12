@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2, X, Loader2, ChevronRight, Check } from "lucide-reac
 import { useConfirm } from "@/components/ui/use-confirm"
 import { FormAlert } from "@/components/ui/form-alert"
 import { StableDraftInput } from "@/components/ui/stable-draft-input"
+import { parseModifierQuantity } from "@/lib/modifier-quantity"
 
 type ModifierOption = {
   id?: string
@@ -126,10 +127,12 @@ export default function ModifiersPage() {
     e.preventDefault()
     if (!form.name.trim()) { setError("Nama grup wajib diisi"); return }
     if (options.some((o) => !o.name.trim())) { setError("Semua opsi harus ada namanya"); return }
-    if (options.some((o) => o.recipeItems.some((recipe) => !recipe.itemId || recipe.quantity <= 0))) {
-      setError("Bahan modifier dan jumlah pemakaiannya harus valid")
-      return
-    }
+    try {
+      for (const option of options) for (const recipe of option.recipeItems) {
+        if (!recipe.itemId) throw new Error("Bahan modifier wajib dipilih")
+        parseModifierQuantity(recipe.quantity)
+      }
+    } catch (error) { setError(error instanceof Error ? error.message : "Bahan modifier tidak valid"); return }
     setSubmitting(true)
     setError("")
 
@@ -321,7 +324,7 @@ export default function ModifiersPage() {
                       </div>
                       <div className="rounded-lg bg-slate-50 p-2 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-medium text-slate-500">Bahan stok tambahan (opsional)</span>
+                          <span className="text-[11px] font-medium text-slate-500">Perubahan bahan: positif menambah, minus mengurangi resep</span>
                           <button type="button" onClick={() => addRecipe(i)} className="text-[11px] font-medium text-blue-600">+ Bahan</button>
                         </div>
                         {o.recipeItems.map((recipe, recipeIndex) => {
@@ -338,7 +341,6 @@ export default function ModifiersPage() {
                               </select>
                               <StableDraftInput
                                 type="number"
-                                min="0.001"
                                 step="0.001"
                                 value={recipe.quantity}
                                 onCommit={(value) => updateRecipe(i, recipeIndex, { quantity: Number(value) })}

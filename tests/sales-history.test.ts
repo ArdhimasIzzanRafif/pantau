@@ -70,3 +70,21 @@ test("product export counts all quantities and keeps distinct menu IDs separate"
   assert.deepEqual(salesTransactionRows([]), [])
   assert.deepEqual(salesProductRows([]), [])
 })
+
+test("export preserves notes and separates menu and modifier unit prices", () => {
+  const sale = order()
+  sale.items[0].notes = "Tanpa semua sayur"
+  sale.items[0].price = new Prisma.Decimal(51000)
+  sale.items[0].qty = 1
+  sale.items[0].subtotal = new Prisma.Decimal(51000)
+  sale.items[0].modifiers = [
+    { id: "extra", orderItemId: "line1", optionId: "cheese", groupName: "Keju", optionName: "Extra Cheese (KEJU)", price: new Prisma.Decimal(6000) },
+    { id: "no-veg", orderItemId: "line1", optionId: "no-veg", groupName: "Sayuran", optionName: "Tanpa semua sayur", price: new Prisma.Decimal(0) },
+  ]
+  const row = salesTransactionRows([sale])[0]
+  assert.equal(row["Catatan Tambahan"], "Tanpa semua sayur")
+  assert.equal(row["Modifier"], "KEJU")
+  assert.equal(row["Harga Per Produk"], 45000)
+  assert.equal(row["Harga Modifier per Produk"], 6000)
+  assert.equal(row["Subtotal Produk"], 51000)
+})

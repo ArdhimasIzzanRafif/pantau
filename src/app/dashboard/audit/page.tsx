@@ -33,7 +33,7 @@ type Sale = {
   id: string; orderNumber: string; paidAt: string | null; createdAt: string
   location: { id: string; name: string }; cashierName: string; shiftId: string | null
   subtotal: number; discountAmount: number; taxAmount: number; total: number
-  items: { id: string; name: string; qty: number; price: number; subtotal: number; modifiers: string[] }[]
+  items: { id: string; name: string; qty: number; price: number; subtotal: number; notes: string | null; modifiers: string[] }[]
   paymentMethods: string[]
 }
 
@@ -604,6 +604,7 @@ export default function AuditPage() {
                               <div>{item.name}</div>
                               <div className="text-xs text-slate-500">{item.qty} × {formatRp(item.price)}</div>
                               {item.modifiers.length > 0 && <div className="text-xs text-slate-500">{item.modifiers.join(", ")}</div>}
+                              {item.notes && <div className="text-xs text-slate-500">Catatan: {item.notes}</div>}
                             </div>
                             <div className="shrink-0">{formatRp(item.subtotal)}</div>
                           </div>

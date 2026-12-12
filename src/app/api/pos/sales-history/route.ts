@@ -31,15 +31,15 @@ export async function GET(req: NextRequest) {
     const transaction = type === "transaction"
     const rows = transaction ? salesTransactionRows(orders) : salesProductRows(orders)
     const headers = transaction ? [
-      "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Nama Pelanggan", "Produk", "Opsi Tambahan",
-      "Jumlah Produk", "Harga Per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi",
+      "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Nama Pelanggan", "Produk", "Catatan Tambahan", "Modifier", "Opsi Tambahan",
+      "Jumlah Produk", "Harga Per Produk", "Harga Modifier per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi",
       "Total Transaksi", "Status", "Metode Pembayaran", "No. Referensi",
     ] : ["Nama Produk", "Jumlah Terjual (Unit)", "Subtotal Produk"]
     const buffer = await createStyledExcelReport({
       title: transaction ? "Riwayat Penjualan (total transaksi diulang pada setiap produk)" : "Penjualan per Produk (sebelum diskon transaksi dan pajak)",
       sheetName: transaction ? "Riwayat Penjualan" : "Penjualan per Produk",
       rows, headers, widths: headers.map(() => 20),
-      currencyHeaders: ["Harga Per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi", "Total Transaksi"],
+      currencyHeaders: ["Harga Per Produk", "Harga Modifier per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi", "Total Transaksi"],
       integerHeaders: ["Jumlah Produk", "Jumlah Terjual (Unit)"],
       reportLayout: true, freezeColumns: 1,
     })
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
       id: order.id, orderNumber: order.orderNumber, paidAt: order.paidAt, createdAt: order.createdAt,
       location: order.location, cashierName: salesCashier(order), shiftId: order.shiftId,
       subtotal: order.subtotal, discountAmount: order.discountAmount, taxAmount: order.taxAmount, total: order.total,
-      items: order.items.map(item => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, subtotal: item.subtotal,
+      items: order.items.map(item => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, subtotal: item.subtotal, notes: item.notes,
         modifiers: item.modifiers.map(m => `${m.groupName}: ${m.optionName}`) })),
       paymentMethods: order.payments.map(salesPaymentMethod),
     })),

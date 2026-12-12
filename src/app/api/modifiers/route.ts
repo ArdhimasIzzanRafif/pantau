@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { denyUnlessCanEdit } from "@/lib/feature-access"
+import { parseModifierQuantity } from "@/lib/modifier-quantity"
 
 export async function GET(_req: NextRequest) {
   const user = await requireAuth()
@@ -50,8 +51,10 @@ export async function POST(req: NextRequest) {
       for (const rawRecipe of option.recipeItems) {
         const recipe = rawRecipe as { itemId?: unknown; quantity?: unknown }
         const itemId = typeof recipe.itemId === "string" ? recipe.itemId : ""
-        const quantity = Number(recipe.quantity)
-        if (!itemId || !Number.isFinite(quantity) || quantity <= 0) return err("Komposisi bahan modifier tidak valid")
+        if (!itemId) return err("Komposisi bahan modifier tidak valid")
+        let quantity: number
+        try { quantity = parseModifierQuantity(recipe.quantity) }
+        catch (error) { return err(error instanceof Error ? error.message : "Komposisi bahan modifier tidak valid") }
         recipeItems.push({ itemId, quantity })
       }
     }

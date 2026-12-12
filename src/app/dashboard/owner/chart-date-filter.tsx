@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import * as Popover from "@radix-ui/react-popover"
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import * as Dialog from "@radix-ui/react-dialog"
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { getDashboardChartRange, getCustomDashboardChartRange, type ChartDateRange } from "@/lib/dashboard-chart-range"
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
@@ -50,7 +50,7 @@ export function ChartDateFilter({ label, value, onApply }: {
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={(nextOpen) => {
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => {
       if (nextOpen) {
         setDraft(value)
         setMonth(value.from.slice(0, 7))
@@ -59,7 +59,7 @@ export function ChartDateFilter({ label, value, onApply }: {
       }
       setOpen(nextOpen)
     }}>
-      <Popover.Trigger asChild>
+      <Dialog.Trigger asChild>
         <button
           type="button"
           aria-label={`Filter tanggal ${label}: ${dateLabel(value.from, true)} sampai ${dateLabel(value.to, true)}`}
@@ -70,19 +70,23 @@ export function ChartDateFilter({ label, value, onApply }: {
           <span className="rounded-md bg-slate-100 px-1.5 py-1 text-[10px] font-semibold leading-none text-slate-500">{selectedDays} hari</span>
           <ChevronDown className="h-3 w-3 shrink-0 text-slate-400 transition group-data-[state=open]:rotate-180" />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end" sideOffset={10} sticky="always"
-          collisionPadding={{ top: 80, bottom: 16, left: 16, right: 16 }}
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/25 backdrop-blur-[2px]" />
+        <Dialog.Content
           aria-label={`Pilih periode ${label}`}
-          style={{ maxHeight: "min(var(--radix-popover-content-available-height), calc(100dvh - 6rem))" }}
-          className="z-50 flex w-[min(344px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_60px_-12px_rgba(15,23,42,0.24)] outline-none"
+          style={{ maxHeight: "calc(100dvh - 2rem)" }}
+          className="fixed left-1/2 top-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 w-[min(344px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_60px_-12px_rgba(15,23,42,0.24)] outline-none"
         >
           <div className="min-h-0 overflow-y-auto px-4 pt-4">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">Pilih periode</h3>
-              <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600">Maks. 7 hari</span>
+              <div>
+                <Dialog.Title className="text-sm font-semibold text-slate-900">Pilih periode</Dialog.Title>
+                <Dialog.Description className="mt-1 text-[11px] text-slate-400">Pilih tanggal mulai dan akhir, maksimal 7 hari.</Dialog.Description>
+              </div>
+              <Dialog.Close asChild>
+                <button type="button" aria-label="Tutup kalender" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
+              </Dialog.Close>
             </div>
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl bg-slate-50 p-1">
               <button type="button" aria-label="Pilih tanggal mulai" onClick={() => { setSelectingEnd(false); setHoveredDay("") }}
@@ -162,8 +166,8 @@ export function ChartDateFilter({ label, value, onApply }: {
               <Check className="h-3.5 w-3.5" /> Terapkan
             </button>
           </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

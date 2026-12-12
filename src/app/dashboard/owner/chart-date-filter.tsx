@@ -73,11 +73,13 @@ export function ChartDateFilter({ label, value, onApply }: {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          align="end" sideOffset={10} collisionPadding={16}
+          align="end" sideOffset={10} sticky="always"
+          collisionPadding={{ top: 80, bottom: 16, left: 16, right: 16 }}
           aria-label={`Pilih periode ${label}`}
-          className="z-50 w-[min(344px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_60px_-12px_rgba(15,23,42,0.24)] outline-none"
+          style={{ maxHeight: "min(var(--radix-popover-content-available-height), calc(100dvh - 6rem))" }}
+          className="z-50 flex w-[min(344px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_60px_-12px_rgba(15,23,42,0.24)] outline-none"
         >
-          <div className="px-4 pt-4">
+          <div className="min-h-0 overflow-y-auto px-4 pt-4">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900">Pilih periode</h3>
               <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600">Maks. 7 hari</span>
@@ -150,7 +152,7 @@ export function ChartDateFilter({ label, value, onApply }: {
               {selectingEnd ? "Pilih tanggal akhir dalam 7 hari dari tanggal mulai." : days ? `${days} hari dipilih · termasuk tanggal mulai dan akhir` : "Pilih tanggal mulai, lalu tanggal akhir."}
             </p>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
             <button type="button" onClick={() => {
               const { from, to } = getDashboardChartRange(null)
               setDraft({ from, to }); setMonth(from.slice(0, 7)); setSelectingEnd(false); setHoveredDay("")

@@ -30,16 +30,17 @@ function formatRp(n: number) {
   return "Rp " + Math.round(n).toLocaleString("id-ID")
 }
 function fmtTime(s: string) {
-  return new Date(s).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+  return new Date(s).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
 }
 // Versi ringkas untuk kartu info: "Rab, 9 Sep 2026"
 function fmtDayShort(s: string) {
   return new Date(s).toLocaleDateString("id-ID", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
+    weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta",
   })
 }
 const sameDay = (a: string, b: string) =>
-  new Date(a).toDateString() === new Date(b).toDateString()
+  new Date(a).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }) ===
+  new Date(b).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })
 
 export default function ShiftDetailPage() {
   const { id } = useParams<{ id: string }>()

@@ -4,6 +4,7 @@ import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
 import { getHistoryScope } from "@/lib/history-scope"
 import { visibleShiftCash } from "@/lib/shift-cash-visibility"
+import { historyDateRange } from "@/lib/sales-history"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -14,8 +15,6 @@ export async function GET(req: NextRequest) {
   const status     = searchParams.get("status")
   const mine       = searchParams.get("mine") === "true"
   const history    = searchParams.get("history") === "1"
-  const from       = searchParams.get("from")
-  const to         = searchParams.get("to")
   const page       = Math.max(1, Number(searchParams.get("page") ?? 1))
   const take       = 30
 
@@ -29,11 +28,11 @@ export async function GET(req: NextRequest) {
   if (mine)       where.cashierId = user.id
   if (historyScope.actorId) where.cashierId = historyScope.actorId
   // Sama seperti endpoint export: rentang tanggal dihitung dari waktu tutup shift.
-  if (from || to) {
-    where.closedAt = {
-      ...(from ? { gte: new Date(from) } : {}),
-      ...(to   ? { lte: new Date(to + "T23:59:59") } : {}),
-    }
+  try {
+    const range = historyDateRange(searchParams)
+    if (range) where.closedAt = range
+  } catch (error) {
+    return err(error instanceof Error ? error.message : "Filter tidak valid")
   }
 
   const [total, shifts] = await Promise.all([

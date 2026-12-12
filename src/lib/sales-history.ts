@@ -18,18 +18,23 @@ function dayBoundary(value: string, end: boolean) {
   return date
 }
 
-// Sales belong to their payment date, regardless of whether a shift was imported.
-export function salesHistoryWhere(organizationId: string, params: URLSearchParams): Prisma.POSOrderWhereInput {
+export function historyDateRange(params: URLSearchParams) {
   const from = params.get("from") || ""
   const to = params.get("to") || ""
   const gte = from ? dayBoundary(from, false) : undefined
   const lte = to ? dayBoundary(to, true) : undefined
   if (gte && lte && gte > lte) throw new Error("Tanggal awal melebihi tanggal akhir")
+  return gte || lte ? { ...(gte && { gte }), ...(lte && { lte }) } : undefined
+}
+
+// Sales belong to their payment date, regardless of whether a shift was imported.
+export function salesHistoryWhere(organizationId: string, params: URLSearchParams): Prisma.POSOrderWhereInput {
+  const range = historyDateRange(params)
   return {
     organizationId,
     status: "PAID",
     ...(params.get("locationId") ? { locationId: params.get("locationId")! } : {}),
-    ...(gte || lte ? { paidAt: { ...(gte && { gte }), ...(lte && { lte }) } } : {}),
+    ...(range ? { paidAt: range } : {}),
   }
 }
 

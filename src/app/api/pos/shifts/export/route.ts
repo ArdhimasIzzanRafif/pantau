@@ -3,20 +3,8 @@ import { prisma } from "@/lib/db"
 import { requireAuth, isResponse } from "@/lib/api-helpers"
 import { createStyledExcelReport } from "@/lib/excel-report"
 import { getHistoryScope } from "@/lib/history-scope"
-
-const STATUS_LABEL: Record<string, string> = {
-  PAID: "Lunas", VOID: "Batal", OPEN: "Terbuka",
-}
-const METHOD_LABEL: Record<string, string> = {
-  CASH: "TUNAI", QRIS: "QRIS", TRANSFER: "TRANSFER", CARD: "KARTU",
-}
-
-function fmtDate(d: Date) {
-  return `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`
-}
-function fmtTime(d: Date) {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`
-}
+import { historyDateRange, salesHistoryInclude } from "@/lib/sales-history"
+import { shiftTransactionHeaders, shiftTransactionRows } from "@/lib/shift-history"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -41,11 +29,11 @@ export async function GET(req: NextRequest) {
     ...(historyScope.actorId && { cashierId: historyScope.actorId }),
   }
   if (locationId) where.locationId = locationId
-  if (from || to) {
-    where.closedAt = {
-      ...(from ? { gte: new Date(from) } : {}),
-      ...(to   ? { lte: new Date(to + "T23:59:59") } : {}),
-    }
+  try {
+    const range = historyDateRange(searchParams)
+    if (range) where.closedAt = range
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Filter tidak valid" }, { status: 400 })
   }
 
   const shifts = await prisma.pOSShift.findMany({
@@ -56,8 +44,8 @@ export async function GET(req: NextRequest) {
       orders: {
         where: { status: "PAID" },
         include: {
-          items:    { include: { menuItem: { select: { name: true, category: true, sku: true } } } },
-          payments: true,
+          ...salesHistoryInclude,
+          items: { include: { modifiers: true, menuItem: { select: { name: true, category: true, sku: true } } } },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -73,62 +61,15 @@ export async function GET(req: NextRequest) {
 
   // ── Detail Transaksi ─────────────────────────────────────────────────────────
   if (type === "transaction") {
-    const rows: Record<string, string | number>[] = []
-
-    for (const shift of shifts) {
-      const kasirName  = shift.cashier.name ?? shift.cashier.email
-      const outletName = shift.location.name
-
-      for (const order of shift.orders) {
-        const createdAt = new Date(order.createdAt)
-        const methods   = order.payments
-          .map((p) => METHOD_LABEL[p.method] ?? p.method).join(", ")
-
-        for (const item of order.items) {
-          rows.push({
-            "No. Struk":             order.orderNumber,
-            "Tanggal":               fmtDate(createdAt),
-            "Jam":                   fmtTime(createdAt),
-            "Nama Outlet":           outletName,
-            "Nama Kasir":            kasirName,
-            "Nama Pelanggan":        order.customerName ?? "",
-            "Produk":                item.name,
-            "Opsi Tambahan":         "",
-            "Jumlah Produk":         Number(item.qty),
-            "Jumlah Dibatalkan":     0,
-            "Harga Per Produk":      Number(item.price),
-            "Subtotal":              Number(item.subtotal),
-            "Tipe Harga":            "Normal",
-            "Diskon Produk":         0,
-            "Tipe Diskon Produk":    "",
-            "Diskon Transaksi":      Number(order.discountAmount),
-            "Tipe Diskon Transaksi": order.discountType ?? "",
-            "Redeem Poin":           0,
-            "Pajak":                 Number(order.taxAmount),
-            "Total":                 Number(order.total),
-            "Status":                STATUS_LABEL[order.status] ?? order.status,
-            "Kode Pembayaran":       "",
-            "Metode Pembayaran":     methods,
-            "No. Referensi":         "",
-          })
-        }
-      }
-    }
-
-    const headers = [
-      "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Nama Pelanggan",
-      "Produk", "Opsi Tambahan", "Jumlah Produk", "Jumlah Dibatalkan", "Harga Per Produk",
-      "Subtotal", "Tipe Harga", "Diskon Produk", "Tipe Diskon Produk", "Diskon Transaksi",
-      "Tipe Diskon Transaksi", "Redeem Poin", "Pajak", "Total", "Status", "Kode Pembayaran",
-      "Metode Pembayaran", "No. Referensi",
-    ]
+    const rows = shifts.flatMap(shift => shiftTransactionRows(shift.orders, shift.cashier.name ?? shift.cashier.email))
+    const headers = shiftTransactionHeaders
     const buf = await createStyledExcelReport({
       title: "Riwayat Penjualan",
       sheetName: "Riwayat Penjualan",
       rows,
       headers,
-      widths: [14,12,10,16,16,16,20,12,14,16,14,12,10,12,14,16,18,12,10,12,10,14,18,14],
-      currencyHeaders: ["Harga Per Produk", "Subtotal", "Diskon Produk", "Diskon Transaksi", "Redeem Poin", "Pajak", "Total"],
+      widths: headers.map(() => 20),
+      currencyHeaders: ["Harga Per Produk", "Harga Modifier per Produk", "Subtotal", "Diskon Produk", "Diskon Transaksi", "Redeem Poin", "Pajak", "Total"],
       integerHeaders: ["Jumlah Produk", "Jumlah Dibatalkan"],
       centeredHeaders: ["Tanggal", "Jam", "Tipe Harga", "Status", "Kode Pembayaran", "Metode Pembayaran"],
       reportLayout: true,

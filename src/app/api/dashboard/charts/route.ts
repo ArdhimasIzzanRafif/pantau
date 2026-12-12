@@ -1,24 +1,18 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok } from "@/lib/api-helpers"
+import { getDashboardChartRange } from "@/lib/dashboard-chart-range"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
   if (isResponse(user)) return user
 
   const { searchParams } = new URL(req.url)
-  const days = Math.min(Number(searchParams.get("days") ?? 14), 90)
+  const { days, startDate, endDate } = getDashboardChartRange(searchParams.get("days"))
   const orgId = user.organizationId
 
   // Use WIB (UTC+7) for date grouping so "today" matches user's local calendar
   const TZ_OFFSET_MS = 7 * 60 * 60 * 1000
-  const nowWib = new Date(Date.now() + TZ_OFFSET_MS)
-  const todayWibStr = nowWib.toISOString().slice(0, 10) // "YYYY-MM-DD" in WIB
-  const startDate = new Date(Date.UTC(
-    Number(todayWibStr.slice(0, 4)),
-    Number(todayWibStr.slice(5, 7)) - 1,
-    Number(todayWibStr.slice(8, 10)) - (days - 1),
-  ))
 
   function toWibDateKey(date: Date) {
     return new Date(date.getTime() + TZ_OFFSET_MS).toISOString().slice(0, 10)
@@ -26,12 +20,12 @@ export async function GET(req: NextRequest) {
 
   const [orders, orderItems] = await Promise.all([
     prisma.pOSOrder.findMany({
-      where: { organizationId: orgId, status: "PAID", paidAt: { gte: startDate } },
+      where: { organizationId: orgId, status: "PAID", paidAt: { gte: startDate, lt: endDate } },
       select: { paidAt: true, total: true },
     }),
     prisma.pOSOrderItem.findMany({
       where: {
-        order: { organizationId: orgId, status: "PAID", paidAt: { gte: startDate } },
+        order: { organizationId: orgId, status: "PAID", paidAt: { gte: startDate, lt: endDate } },
       },
       select: {
         menuItemId: true,
@@ -61,7 +55,7 @@ export async function GET(req: NextRequest) {
     const d = new Date(date)
     return {
       date,
-      label: d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
+      label: d.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" }),
       total: v.total,
       orders: v.orders,
     }

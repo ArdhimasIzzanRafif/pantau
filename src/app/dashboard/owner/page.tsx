@@ -7,6 +7,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
+import { MAX_CHART_DAYS } from "@/lib/dashboard-chart-range"
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -86,9 +87,9 @@ export default function OwnerDashboard() {
   const [loading, setLoading] = useState(true)
 
   // ── per-chart independent state ──
-  const [trenDays,  setTrenDays]  = useState(14)
-  const [produkDays, setProdukDays] = useState(14)
-  const [jamDays,   setJamDays]   = useState(14)
+  const [trenDays,  setTrenDays]  = useState(MAX_CHART_DAYS)
+  const [produkDays, setProdukDays] = useState(MAX_CHART_DAYS)
+  const [jamDays,   setJamDays]   = useState(MAX_CHART_DAYS)
 
   const [trenData,   setTrenData]   = useState<Pick<ChartData, "dailySales"|"totalRevenue"|"totalOrders"|"avgOrder"> | null>(null)
   const [produkData, setProdukData] = useState<TopProduct[]>([])
@@ -158,7 +159,7 @@ export default function OwnerDashboard() {
     )
   }
 
-  const DAYS_OPT = [7, 14, 30]
+  const DAYS_OPT = [1, 3, MAX_CHART_DAYS]
   const maxRevenue = Math.max(...produkData.map((p) => p.revenue), 1)
 
   const allSales = trenData?.dailySales ?? []
@@ -166,7 +167,7 @@ export default function OwnerDashboard() {
   const chartSales = firstNonZeroIdx > 0 ? allSales.slice(Math.max(0, firstNonZeroIdx - 1)) : allSales
 
   const today = new Date().toLocaleDateString("id-ID", {
-    weekday: "long", day: "numeric", month: "long", year: "numeric",
+    timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric",
   })
 
   return (

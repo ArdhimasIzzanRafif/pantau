@@ -1,14 +1,23 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requireAuth, isResponse, ok } from "@/lib/api-helpers"
-import { getDashboardChartRange } from "@/lib/dashboard-chart-range"
+import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
+import { getDashboardChartRange, getCustomDashboardChartRange } from "@/lib/dashboard-chart-range"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
   if (isResponse(user)) return user
 
   const { searchParams } = new URL(req.url)
-  const { days, startDate, endDate } = getDashboardChartRange(searchParams.get("days"))
+  let range
+  try {
+    range = searchParams.has("from") || searchParams.has("to")
+      ? getCustomDashboardChartRange(searchParams.get("from"), searchParams.get("to"))
+      : getDashboardChartRange(searchParams.get("days"))
+  } catch (error) {
+    if (error instanceof RangeError) return err(error.message)
+    throw error
+  }
+  const { days, startDate, endDate } = range
   const orgId = user.organizationId
 
   // Use WIB (UTC+7) for date grouping so "today" matches user's local calendar
@@ -103,5 +112,5 @@ export async function GET(req: NextRequest) {
   const totalOrders = orders.length
   const avgOrder = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0
 
-  return ok({ dailySales, hourlySales, topProducts, totalRevenue, totalOrders, avgOrder })
+  return ok({ range: { from: range.from, to: range.to, days }, dailySales, hourlySales, topProducts, totalRevenue, totalOrders, avgOrder })
 }

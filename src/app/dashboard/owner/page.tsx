@@ -7,7 +7,8 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { MAX_CHART_DAYS } from "@/lib/dashboard-chart-range"
+import { getDashboardChartRange, getCustomDashboardChartRange, type ChartDateRange } from "@/lib/dashboard-chart-range"
+import { ChartDateFilter } from "./chart-date-filter"
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -48,6 +49,17 @@ type HppSummary = {
   incompleteCogsOrders: number
 }
 
+function initialChartRange(): ChartDateRange {
+  const { from, to } = getDashboardChartRange(null)
+  return { from, to }
+}
+
+function formatChartDate(date: string) {
+  return new Date(`${date}T00:00:00+07:00`).toLocaleDateString("id-ID", {
+    timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric",
+  })
+}
+
 function formatRp(n: number) { return `Rp ${Math.round(n).toLocaleString("id-ID")}` }
 function formatRpShort(n: number) {
   if (n >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(1)}jt`
@@ -86,10 +98,10 @@ export default function OwnerDashboard() {
   const [hppSummary, setHppSummary] = useState<HppSummary | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // ── per-chart independent state ──
-  const [trenDays,  setTrenDays]  = useState(MAX_CHART_DAYS)
-  const [produkDays, setProdukDays] = useState(MAX_CHART_DAYS)
-  const [jamDays,   setJamDays]   = useState(MAX_CHART_DAYS)
+  const [trenRange, setTrenRange] = useState<ChartDateRange>(initialChartRange)
+  const [produkRange, setProdukRange] = useState<ChartDateRange>(initialChartRange)
+  const [jamRange, setJamRange] = useState<ChartDateRange>(initialChartRange)
+  const trenDays = getCustomDashboardChartRange(trenRange.from, trenRange.to).days
 
   const [trenData,   setTrenData]   = useState<Pick<ChartData, "dailySales"|"totalRevenue"|"totalOrders"|"avgOrder"> | null>(null)
   const [produkData, setProdukData] = useState<TopProduct[]>([])
@@ -98,6 +110,9 @@ export default function OwnerDashboard() {
   const [loadingTren,   setLoadingTren]   = useState(true)
   const [loadingProduk, setLoadingProduk] = useState(true)
   const [loadingJam,    setLoadingJam]    = useState(true)
+  const [trenError, setTrenError] = useState("")
+  const [produkError, setProdukError] = useState("")
+  const [jamError, setJamError] = useState("")
 
   useEffect(() => {
     async function load() {
@@ -119,37 +134,58 @@ export default function OwnerDashboard() {
   }, [])
 
   useEffect(() => {
+    const controller = new AbortController()
     const timeoutId = window.setTimeout(() => {
       setLoadingTren(true)
-      fetch(`/api/dashboard/charts?days=${trenDays}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((d: ChartData | null) => { if (d) setTrenData({ dailySales: d.dailySales, totalRevenue: d.totalRevenue, totalOrders: d.totalOrders, avgOrder: d.avgOrder }) })
-        .finally(() => setLoadingTren(false))
+      setTrenError("")
+      fetch(`/api/dashboard/charts?${new URLSearchParams(trenRange)}`, { signal: controller.signal })
+        .then(async (r) => {
+          const d = await r.json()
+          if (!r.ok) throw new Error(d.error ?? "Gagal memuat data penjualan.")
+          return d as ChartData
+        })
+        .then((d) => { if (!controller.signal.aborted) setTrenData({ dailySales: d.dailySales, totalRevenue: d.totalRevenue, totalOrders: d.totalOrders, avgOrder: d.avgOrder }) })
+        .catch((error: Error) => { if (!controller.signal.aborted) setTrenError(error.message) })
+        .finally(() => { if (!controller.signal.aborted) setLoadingTren(false) })
     }, 0)
-    return () => window.clearTimeout(timeoutId)
-  }, [trenDays])
+    return () => { window.clearTimeout(timeoutId); controller.abort() }
+  }, [trenRange])
 
   useEffect(() => {
+    const controller = new AbortController()
     const timeoutId = window.setTimeout(() => {
       setLoadingProduk(true)
-      fetch(`/api/dashboard/charts?days=${produkDays}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((d: ChartData | null) => { if (d) setProdukData(d.topProducts) })
-        .finally(() => setLoadingProduk(false))
+      setProdukError("")
+      fetch(`/api/dashboard/charts?${new URLSearchParams(produkRange)}`, { signal: controller.signal })
+        .then(async (r) => {
+          const d = await r.json()
+          if (!r.ok) throw new Error(d.error ?? "Gagal memuat data penjualan.")
+          return d as ChartData
+        })
+        .then((d) => { if (!controller.signal.aborted) setProdukData(d.topProducts) })
+        .catch((error: Error) => { if (!controller.signal.aborted) setProdukError(error.message) })
+        .finally(() => { if (!controller.signal.aborted) setLoadingProduk(false) })
     }, 0)
-    return () => window.clearTimeout(timeoutId)
-  }, [produkDays])
+    return () => { window.clearTimeout(timeoutId); controller.abort() }
+  }, [produkRange])
 
   useEffect(() => {
+    const controller = new AbortController()
     const timeoutId = window.setTimeout(() => {
       setLoadingJam(true)
-      fetch(`/api/dashboard/charts?days=${jamDays}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((d: ChartData | null) => { if (d) setJamData(d.hourlySales) })
-        .finally(() => setLoadingJam(false))
+      setJamError("")
+      fetch(`/api/dashboard/charts?${new URLSearchParams(jamRange)}`, { signal: controller.signal })
+        .then(async (r) => {
+          const d = await r.json()
+          if (!r.ok) throw new Error(d.error ?? "Gagal memuat data penjualan.")
+          return d as ChartData
+        })
+        .then((d) => { if (!controller.signal.aborted) setJamData(d.hourlySales) })
+        .catch((error: Error) => { if (!controller.signal.aborted) setJamError(error.message) })
+        .finally(() => { if (!controller.signal.aborted) setLoadingJam(false) })
     }, 0)
-    return () => window.clearTimeout(timeoutId)
-  }, [jamDays])
+    return () => { window.clearTimeout(timeoutId); controller.abort() }
+  }, [jamRange])
 
   if (loading) {
     return (
@@ -159,12 +195,9 @@ export default function OwnerDashboard() {
     )
   }
 
-  const DAYS_OPT = [1, 3, MAX_CHART_DAYS]
   const maxRevenue = Math.max(...produkData.map((p) => p.revenue), 1)
 
-  const allSales = trenData?.dailySales ?? []
-  const firstNonZeroIdx = allSales.findIndex((d) => d.total > 0)
-  const chartSales = firstNonZeroIdx > 0 ? allSales.slice(Math.max(0, firstNonZeroIdx - 1)) : allSales
+  const chartSales = trenData?.dailySales ?? []
 
   const today = new Date().toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -195,19 +228,20 @@ export default function OwnerDashboard() {
             <div className="sm:shrink-0 bg-white/6 border border-white/10 rounded-2xl px-7 py-6 sm:text-right">
               <div className="text-[10px] font-semibold text-blue-400 uppercase tracking-widest mb-3">
                 Omzet {trenDays} Hari
+                <span className="mt-1 block normal-case tracking-normal text-slate-400">{formatChartDate(trenRange.from)} – {formatChartDate(trenRange.to)}</span>
               </div>
               <div className="text-4xl font-thin text-white tracking-tight leading-none">
                 {loadingTren
                   ? <span className="text-slate-500 text-2xl">···</span>
-                  : formatRpShort(trenData?.totalRevenue ?? 0)
+                  : trenError ? "—" : formatRpShort(trenData?.totalRevenue ?? 0)
                 }
               </div>
               <div className="mt-4 space-y-1.5">
                 <div className="text-xs text-slate-400">
-                  {loadingTren ? "—" : `${trenData?.totalOrders ?? 0} transaksi`}
+                  {loadingTren || trenError ? "—" : `${trenData?.totalOrders ?? 0} transaksi`}
                 </div>
                 <div className="text-xs text-emerald-400 font-medium">
-                  {loadingTren ? "" : `Avg ${formatRpShort(trenData?.avgOrder ?? 0)} / order`}
+                  {loadingTren || trenError ? "" : `Avg ${formatRpShort(trenData?.avgOrder ?? 0)} / order`}
                 </div>
               </div>
             </div>
@@ -248,27 +282,15 @@ export default function OwnerDashboard() {
 
         {/* Area chart */}
         <div className="lg:col-span-2 flex flex-col rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="flex items-center justify-between mb-5 shrink-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5 shrink-0">
             <div>
               <div className="font-semibold text-slate-800">Tren Penjualan</div>
               <div className="text-xs text-slate-400 mt-0.5">Revenue harian</div>
             </div>
-            <div className="flex gap-1">
-              {DAYS_OPT.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setTrenDays(d)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    trenDays === d ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                  }`}
-                >
-                  {d}h
-                </button>
-              ))}
-            </div>
+            <ChartDateFilter label="Tren Penjualan" value={trenRange} onApply={setTrenRange} />
           </div>
           <div className="flex-1 min-h-50">
-            {loadingTren ? (
+            {trenError ? <p role="alert" className="py-8 text-sm text-red-600">{trenError}</p> : loadingTren ? (
               <div className="flex items-center justify-center h-full">
                 <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
               </div>
@@ -375,17 +397,13 @@ export default function OwnerDashboard() {
 
         {/* Top products ranked list */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
               <div className="font-semibold text-slate-800">Produk Terlaris</div>
             </div>
-            <div className="flex gap-1">
-              {DAYS_OPT.map((d) => (
-                <button key={d} onClick={() => setProdukDays(d)} className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${produkDays === d ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}>{d}h</button>
-              ))}
-            </div>
+            <ChartDateFilter label="Produk Terlaris" value={produkRange} onApply={setProdukRange} />
           </div>
-          {loadingProduk ? (
+          {produkError ? <p role="alert" className="py-8 text-sm text-red-600">{produkError}</p> : loadingProduk ? (
             <div className="flex items-center justify-center h-44">
               <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
             </div>
@@ -420,18 +438,14 @@ export default function OwnerDashboard() {
 
         {/* Hourly sales */}
         <div className="flex min-h-80 flex-col rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
               <div className="font-semibold text-slate-800">Jam Tersibuk</div>
               <div className="text-xs text-slate-400 mt-0.5">Jumlah order per jam</div>
             </div>
-            <div className="flex gap-1">
-              {DAYS_OPT.map((d) => (
-                <button key={d} onClick={() => setJamDays(d)} className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${jamDays === d ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}>{d}h</button>
-              ))}
-            </div>
+            <ChartDateFilter label="Jam Tersibuk" value={jamRange} onApply={setJamRange} />
           </div>
-          {loadingJam ? (
+          {jamError ? <p role="alert" className="py-8 text-sm text-red-600">{jamError}</p> : loadingJam ? (
             <div className="flex min-h-52 flex-1 items-center justify-center">
               <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
             </div>

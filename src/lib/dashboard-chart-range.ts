@@ -14,8 +14,36 @@ export function getDashboardChartRange(rawDays: string | null, now = new Date())
   ) - WIB_OFFSET_MS
 
   return {
+    from: new Date(todayStart - (days - 1) * DAY_MS + WIB_OFFSET_MS).toISOString().slice(0, 10),
+    to: todayWib.toISOString().slice(0, 10),
     days,
     startDate: new Date(todayStart - (days - 1) * DAY_MS),
     endDate: new Date(todayStart + DAY_MS),
+  }
+}
+
+export type ChartDateRange = { from: string; to: string }
+
+/** Both selected calendar dates are included. Database bounds use midnight WIB. */
+export function getCustomDashboardChartRange(from: string | null, to: string | null) {
+  function parseDay(value: string | null) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new RangeError("Pilih tanggal mulai dan tanggal akhir yang valid.")
+    }
+    const date = new Date(`${value}T00:00:00.000Z`)
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      throw new RangeError("Pilih tanggal mulai dan tanggal akhir yang valid.")
+    }
+    return date.getTime()
+  }
+  const first = parseDay(from)
+  const last = parseDay(to)
+  const days = (last - first) / DAY_MS + 1
+  if (days < 1) throw new RangeError("Tanggal akhir harus sama atau setelah tanggal mulai.")
+  if (days > MAX_CHART_DAYS) throw new RangeError("Rentang tanggal maksimal 7 hari, termasuk tanggal mulai dan akhir.")
+  return {
+    from: from!, to: to!, days,
+    startDate: new Date(first - WIB_OFFSET_MS),
+    endDate: new Date(last + DAY_MS - WIB_OFFSET_MS),
   }
 }

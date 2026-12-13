@@ -18,6 +18,8 @@ type Opname = {
   id: string; status: string; shift: string | null
   periodStart: string; periodEnd: string; createdAt: string
   reviewedAt: string | null; reviewNotes: string | null
+  createdBy: { id: string; name: string | null; role: string } | null
+  reviewedBy: { id: string; name: string | null; role: string } | null
   location: { name: string }; items: OpnameItem[]
 }
 
@@ -125,6 +127,10 @@ export default function OpnameDetailPage() {
         </div>
         <dl className="divide-y divide-slate-100 text-sm">
           <InfoRow label="Lokasi" value={data.location.name} />
+          {data.createdBy && <InfoRow label="Petugas" value={data.createdBy.name ?? "—"} />}
+          {data.reviewedBy && data.reviewedBy.id !== data.createdBy?.id && (
+            <InfoRow label="Diselesaikan oleh" value={data.reviewedBy.name ?? "—"} />
+          )}
           <InfoRow label="Periode" value={<><span className="whitespace-nowrap">{fmtShort(data.periodStart)}</span>{" – "}<span className="whitespace-nowrap">{fmtShort(data.periodEnd)}</span></>} />
           {data.shift && <InfoRow label="Shift" value={data.shift} />}
           {data.reviewedAt && <InfoRow label="Diselesaikan" value={fmtDate(data.reviewedAt)} />}

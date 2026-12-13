@@ -1,4 +1,4 @@
-import { MovementType, type OpnameStatus, type Prisma } from "@prisma/client"
+import { MovementType, type Prisma } from "@prisma/client"
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
@@ -9,6 +9,7 @@ import { getOpnameTransactionHold, OpnameQuietPeriodError } from "@/lib/opname-l
 import { OPNAME_SESSION_TTL_MS } from "@/lib/opname-session"
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
+import { attachOpnameActors, opnameActorIds, opnameMembershipScope } from "@/lib/opname-history"
 
 const OPNAME_PERIOD_CONFLICT = "OPNAME_PERIOD_CONFLICT"
 const OPNAME_ACTIVE = "OPNAME_ACTIVE"
@@ -51,13 +52,7 @@ export async function GET(req: NextRequest) {
   const where: Prisma.StockOpnameWhereInput = {
       organizationId: user.organizationId,
       ...(historyScope.actorId && { createdById: historyScope.actorId }),
-      // Anggota baru mulai dari nol: opname yang selesai sebelum dia bergabung
-      // bukan urusannya. Yang belum selesai tetap terlihat supaya tidak ada
-      // pekerjaan yang menggantung tanpa penerus.
-      ...(joinedAt ? { AND: [{ OR: [
-        { createdAt: { gte: joinedAt } },
-        { status: { in: ["DRAFT", "SUBMITTED"] as OpnameStatus[] } },
-      ] }] } : {}),
+      AND: [opnameMembershipScope(user.id, joinedAt)],
       ...(accessibleLocationIds && { locationId: { in: accessibleLocationIds } }),
       ...(locationId && { locationId }),
       OR: [
@@ -91,7 +86,11 @@ export async function GET(req: NextRequest) {
       take,
     }),
   ])
-  return ok({ items: opnames, total, page, pages: Math.ceil(total / take) })
+  const actors = await prisma.organizationUser.findMany({
+    where: { organizationId: user.organizationId, userId: { in: opnameActorIds(opnames) } },
+    select: { role: true, user: { select: { id: true, name: true } } },
+  })
+  return ok({ items: attachOpnameActors(opnames, actors), total, page, pages: Math.ceil(total / take) })
 }
 
 export async function POST(req: NextRequest) {

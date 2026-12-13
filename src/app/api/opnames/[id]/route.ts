@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server"
-import type { OpnameStatus } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
 import { getOpnameAccess } from "@/lib/opname-access"
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
+import { attachOpnameActors, opnameActorIds, opnameMembershipScope } from "@/lib/opname-history"
 
 export async function GET(
   req: NextRequest,
@@ -27,12 +27,7 @@ export async function GET(
       id,
       organizationId: user.organizationId,
       ...(historyScope.actorId && { createdById: historyScope.actorId }),
-      // Sama seperti daftarnya: yang sudah selesai sebelum dia bergabung
-      // tidak bisa dibuka, yang masih berjalan tetap bisa.
-      ...(joinedAt ? { OR: [
-        { createdAt: { gte: joinedAt } },
-        { status: { in: ["DRAFT", "SUBMITTED"] as OpnameStatus[] } },
-      ] } : {}),
+      ...opnameMembershipScope(user.id, joinedAt),
     },
     include: {
       location: true,
@@ -41,5 +36,9 @@ export async function GET(
   })
   if (!opname) return err("Opname tidak ditemukan", 404)
   if (!(await canAccessLocation(user, opname.locationId))) return err("Tidak ada akses ke lokasi ini", 403)
-  return ok(opname)
+  const actors = await prisma.organizationUser.findMany({
+    where: { organizationId: user.organizationId, userId: { in: opnameActorIds([opname]) } },
+    select: { role: true, user: { select: { id: true, name: true } } },
+  })
+  return ok(attachOpnameActors([opname], actors)[0])
 }

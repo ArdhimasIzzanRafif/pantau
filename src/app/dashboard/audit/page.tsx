@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react"
 import { Pagination } from "@/components/ui/pagination"
 import { AppDatePicker } from "@/components/ui/app-date-picker"
 import {
-  Clock, ChevronRight, ClipboardList, ArrowLeftRight, Truck, Download, ChevronDown, ReceiptText,
+  Clock, ChevronRight, ClipboardList, ArrowLeftRight, Truck, Download, ChevronDown,
 } from "lucide-react"
 
 // Sama dengan `take` di API riwayat.
@@ -27,14 +27,6 @@ type POSShift = {
   totalSales: number; totalOrders: number
   openedAt: string; closedAt: string | null
   cashier: { name: string | null }; location: { name: string }
-}
-
-type Sale = {
-  id: string; orderNumber: string; paidAt: string | null; createdAt: string
-  location: { id: string; name: string }; cashierName: string; shiftId: string | null
-  subtotal: number; discountAmount: number; taxAmount: number; total: number
-  items: { id: string; name: string; qty: number; price: number; subtotal: number; notes: string | null; modifiers: string[] }[]
-  paymentMethods: string[]
 }
 
 type TransferItem = { id: string; quantity: number; item: { name: string; unit: string } }
@@ -82,7 +74,6 @@ const OPNAME_STATUS: Record<string, { label: string; color: string }> = {
 }
 
 const TABS = [
-  { key: "sales",        label: "Penjualan",    icon: ReceiptText },
   { key: "shift",        label: "Tutup Shift",  icon: Clock },
   { key: "opname",       label: "Opname",        icon: ClipboardList },
   { key: "transfer",     label: "Transfer",       icon: ArrowLeftRight },
@@ -256,14 +247,9 @@ export default function AuditPage() {
   const { data: session, status: sessionStatus } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role
   const isOwner = role === "OWNER"
-  const [tab, setTab] = useState("sales")
+  const [tab, setTab] = useState("shift")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [sales, setSales] = useState<Sale[]>([])
-  const [salesTotal, setSalesTotal] = useState(0)
-  const [salesPage, setSalesPage] = useState(1)
-  const [salesPages, setSalesPages] = useState(1)
-
   const [shifts,    setShifts]    = useState<POSShift[]>([])
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [opnames,   setOpnames]   = useState<Opname[]>([])
@@ -304,8 +290,8 @@ export default function AuditPage() {
   const [grLocation,    setGrLocation]    = useState("")
   const [grDownloading, setGrDownloading] = useState(false)
 
-  const visibleTabs = isOwner ? TABS : TABS.filter((item) => item.key !== "shift" && item.key !== "sales")
-  const activeTab = !isOwner && (tab === "shift" || tab === "sales") ? "opname" : tab
+  const visibleTabs = isOwner ? TABS : TABS.filter((item) => item.key !== "shift")
+  const activeTab = !isOwner && tab === "shift" ? "opname" : tab
 
   const fetchData = useCallback(async (page = 1) => {
     if (sessionStatus === "loading" || !role) return
@@ -315,21 +301,7 @@ export default function AuditPage() {
     setLoading(true)
     setError("")
     try {
-      if (activeTab === "sales") {
-        const params = new URLSearchParams({ page: String(page) })
-        if (shiftLocation) params.set("locationId", shiftLocation)
-        if (shiftFrom) params.set("from", shiftFrom)
-        if (shiftTo) params.set("to", shiftTo)
-        const res = await fetch(`/api/pos/sales-history?${params}`, { signal: controller.signal })
-        const data = await res.json()
-        if (controller.signal.aborted) return
-        if (!res.ok) throw new Error(data.error || "Riwayat penjualan gagal dimuat")
-        setSales(data.items)
-        setSalesPage(data.page)
-        setSalesPages(data.pages)
-        setSalesTotal(data.totalSales)
-        setTotals(prev => ({ ...prev, sales: data.total }))
-      } else if (activeTab === "shift") {
+      if (activeTab === "shift") {
         const shiftParams = new URLSearchParams({ status: "CLOSED", page: String(page), history: "1" })
         if (shiftLocation) shiftParams.set("locationId", shiftLocation)
         if (shiftFrom)     shiftParams.set("from",       shiftFrom)
@@ -428,9 +400,7 @@ export default function AuditPage() {
     if (shiftTo)       params.set("to",         shiftTo)
     if (shiftLocation) params.set("locationId", shiftLocation)
     try {
-      if (activeTab === "sales") params.set("format", "xlsx")
-      const endpoint = activeTab === "sales" ? "/api/pos/sales-history" : "/api/pos/shifts/export"
-      const res = await fetch(`${endpoint}?${params}`)
+      const res = await fetch(`/api/pos/shifts/export?${params}`)
       if (!res.ok) {
         const data = await res.json()
         throw new Error(data.error || "Ekspor gagal. Silakan coba lagi.")
@@ -454,7 +424,7 @@ export default function AuditPage() {
   const hasActiveFilter = (activeTab === "transfer" && (trFrom || trTo || trLocation)) ||
     (activeTab === "opname" && (opFrom || opTo || opLocation)) ||
     (activeTab === "barang_masuk" && (grFrom || grTo || grLocation)) ||
-    ((activeTab === "shift" || activeTab === "sales") && (shiftFrom || shiftTo || shiftLocation))
+    (activeTab === "shift" && (shiftFrom || shiftTo || shiftLocation))
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -468,7 +438,7 @@ export default function AuditPage() {
         </p>
       </div>
 
-      <div className={`grid grid-cols-2 gap-1.5 ${isOwner ? "sm:grid-cols-5" : "sm:grid-cols-3"}`}>
+      <div className={`grid grid-cols-2 gap-1.5 ${isOwner ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         {visibleTabs.map((t) => {
           const Icon = t.icon
           return (
@@ -531,8 +501,8 @@ export default function AuditPage() {
         </>
       )}
 
-      {/* Penjualan and closed shifts share outlet/date controls. */}
-      {(activeTab === "shift" || activeTab === "sales") && (
+      {/* Closed shift filters and exports. */}
+      {activeTab === "shift" && (
         <>
           <FilterBar
             key={activeTab}
@@ -542,13 +512,6 @@ export default function AuditPage() {
             onReset={() => { setShiftFrom(""); setShiftTo(""); setShiftLocation("") }}
             count={count}
           />
-          {activeTab === "sales" && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">Total penjualan lunas · {count} transaksi</div>
-              <div className="mt-1 text-xl font-semibold text-slate-900">{loading ? "Memuat..." : formatRp(salesTotal)}</div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">Seluruh transaksi lunas, termasuk penjualan dari Excel. Gunakan Tutup Shift untuk melihat ringkasan shift kasir.</p>
-            </div>
-          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ExportCard
               title="Riwayat Penjualan"
@@ -559,7 +522,7 @@ export default function AuditPage() {
             />
             <ExportCard
               title="Per Produk"
-              desc={activeTab === "sales" ? "Jumlah terjual dan subtotal produk sebelum diskon transaksi dan pajak" : "Produk mana yang paling laku dan berapa total omzetnya"}
+              desc="Produk mana yang paling laku dan berapa total omzetnya"
               onDownload={() => downloadExcel("product")}
               downloading={downloading === "product"}
               disabled={loading || downloading !== null || count === 0}
@@ -577,54 +540,9 @@ export default function AuditPage() {
 
         ) : error ? (
           <div className="p-6 text-center text-sm text-slate-500">Data tidak ditampilkan karena permintaan gagal. <button className="text-blue-600 underline" onClick={() => void fetchData()}>Coba lagi</button></div>
-        ) : activeTab === "sales" ? (
-          sales.length === 0
-            ? <EmptyState icon={ReceiptText} text={hasActiveFilter ? "Tidak ada penjualan pada filter ini" : "Belum ada penjualan lunas"} />
-            : <>
-                <div className="divide-y divide-slate-100">
-                  {sales.map(sale => (
-                    <details key={sale.id} className="group">
-                      <summary className="flex cursor-pointer list-none items-center gap-3 p-4 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                        <ReceiptText className="h-5 w-5 shrink-0 text-blue-600" />
-                        <div className="min-w-0 flex-1">
-                          <div className="break-all text-sm font-semibold text-slate-800">{sale.orderNumber}</div>
-                          <div className="mt-1 text-xs text-slate-500">{sale.location.name} · {sale.cashierName}</div>
-                          <div className="mt-1 text-xs text-slate-500">{fmtDate(sale.paidAt ?? sale.createdAt)} WIB</div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-sm font-semibold text-slate-800">{formatRp(sale.total)}</div>
-                          <div className="mt-1 text-xs text-slate-500">{sale.paymentMethods.join(", ") || "—"}</div>
-                        </div>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 group-open:rotate-180" />
-                      </summary>
-                      <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4 text-sm">
-                        {sale.items.map(item => (
-                          <div key={item.id} className="flex justify-between gap-4">
-                            <div className="min-w-0">
-                              <div>{item.name}</div>
-                              <div className="text-xs text-slate-500">{item.qty} × {formatRp(item.price)}</div>
-                              {item.modifiers.length > 0 && <div className="text-xs text-slate-500">{item.modifiers.join(", ")}</div>}
-                              {item.notes && <div className="text-xs text-slate-500">Catatan: {item.notes}</div>}
-                            </div>
-                            <div className="shrink-0">{formatRp(item.subtotal)}</div>
-                          </div>
-                        ))}
-                        <div className="space-y-1 border-t border-slate-200 pt-3">
-                          <div className="flex justify-between"><span>Subtotal</span><span>{formatRp(sale.subtotal)}</span></div>
-                          <div className="flex justify-between"><span>Diskon transaksi</span><span>{formatRp(sale.discountAmount)}</span></div>
-                          <div className="flex justify-between"><span>Pajak</span><span>{formatRp(sale.taxAmount)}</span></div>
-                          <div className="flex justify-between font-semibold"><span>Total</span><span>{formatRp(sale.total)}</span></div>
-                        </div>
-                        {sale.shiftId && <a className="inline-block text-xs text-blue-600 underline" href={`/dashboard/audit/shift/${sale.shiftId}?scope=history`}>Lihat shift kasir</a>}
-                      </div>
-                    </details>
-                  ))}
-                </div>
-                <Pagination page={salesPage} pages={salesPages} total={totals.sales} perPage={PER_PAGE} label="transaksi" loading={loading} scrollToRef={listRef} onPageChange={fetchData} />
-              </>
         ) : activeTab === "shift" ? (
           shifts.length === 0
-            ? <EmptyState icon={Clock} text={hasActiveFilter ? "Tidak ada shift pada filter ini" : "Belum ada shift yang ditutup. Lihat transaksi di tab Penjualan."} />
+            ? <EmptyState icon={Clock} text={hasActiveFilter ? "Tidak ada shift pada filter ini" : "Belum ada shift yang ditutup"} />
             : <>
                 <div className="divide-y divide-slate-100">
                   {shifts.map((shift) => (

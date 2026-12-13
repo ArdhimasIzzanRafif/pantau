@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 export type OrderHistoryItem = {
@@ -11,7 +11,7 @@ export type OrderHistoryItem = {
   modifiers?: Array<{ id: string; groupName: string; optionName: string; price: number | string }>
 }
 
-const PREVIEW_HEIGHT = 96
+const PREVIEW_ITEM_COUNT = 2
 const rupiah = (amount: number) => `Rp ${Math.round(amount).toLocaleString("id-ID")}`
 
 export function OrderItemDescription({ item }: { item: OrderHistoryItem }) {
@@ -26,28 +26,13 @@ export function OrderItemDescription({ item }: { item: OrderHistoryItem }) {
 
 export function OrderMenuSummary({ items, className = "mx-auto w-full max-w-xs text-left" }: { items: OrderHistoryItem[]; className?: string }) {
   const [expanded, setExpanded] = useState(false)
-  const [height, setHeight] = useState(0)
-  const contentRef = useRef<HTMLDivElement>(null)
   const contentId = useId()
-  const canExpand = height > PREVIEW_HEIGHT
-
-  useEffect(() => {
-    const content = contentRef.current
-    if (!content) return
-    let active = true
-    const measure = () => { if (active) setHeight(Math.ceil(content.scrollHeight)) }
-    const observer = new ResizeObserver(measure)
-    observer.observe(content)
-    measure()
-    void document.fonts.ready.then(measure)
-    return () => { active = false; observer.disconnect() }
-  }, [items])
+  const canExpand = items.length > PREVIEW_ITEM_COUNT
+  const visibleItems = expanded ? items : items.slice(0, PREVIEW_ITEM_COUNT)
 
   return <div className={className}>
-    <div id={contentId} className="overflow-hidden transition-[max-height] duration-200 motion-reduce:transition-none" style={{ maxHeight: expanded && canExpand ? height : PREVIEW_HEIGHT }}>
-      <div ref={contentRef} className="space-y-3">
-        {items.map(item => <OrderItemDescription key={item.id} item={item} />)}
-      </div>
+    <div id={contentId} className="space-y-3">
+      {visibleItems.map(item => <OrderItemDescription key={item.id} item={item} />)}
     </div>
     {canExpand && <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)}
       className="mt-2 inline-flex items-center gap-1 rounded py-1 text-xs font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">

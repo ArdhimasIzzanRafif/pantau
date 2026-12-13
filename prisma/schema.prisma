@@ -467,12 +467,15 @@ model StockAdjustment {
   batchId        String?
   createdById    String?
   createdAt      DateTime       @default(now())
+  clientRequestId String?
+  requestHash     String?
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   location     Location      @relation(fields: [locationId], references: [id])
   item         InventoryItem @relation(fields: [itemId], references: [id])
   batch        StockBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
 
+  @@unique([organizationId, clientRequestId])
   @@index([organizationId, locationId, createdAt])
   @@index([organizationId, itemId, createdAt])
   @@index([batchId])

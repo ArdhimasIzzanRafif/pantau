@@ -1,4 +1,5 @@
 import { AdjustmentType, MovementType } from "@prisma/client"
+import { createHash } from "node:crypto"
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
 import { err, isResponse, ok, requireAuth } from "@/lib/api-helpers"
@@ -9,6 +10,7 @@ import { attachActors } from "@/lib/actors"
 import { STOCK_ADJUSTMENT_NOTE_MAX_LENGTH } from "@/lib/stock-adjustment-validation"
 
 const TYPES = new Set(Object.values(AdjustmentType))
+const ADJUSTMENT_INCLUDE = { item: true, location: true, batch: true } as const
 
 // Tanggal dikirim sebagai YYYY-MM-DD dari sisi pengguna, dibaca sebagai
 // waktu Jakarta supaya batas harinya tidak melenceng.
@@ -75,7 +77,10 @@ export async function POST(req: NextRequest) {
     if (forbidden) return forbidden
   }
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== "object") return err("Data kejadian tidak terbaca")
+  const clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : ""
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(clientRequestId)) return err("Muat ulang halaman sebelum menyimpan catatan stok")
   const locationId = typeof body.locationId === "string" ? body.locationId : ""
   const itemId = typeof body.itemId === "string" ? body.itemId : ""
   const batchId = typeof body.batchId === "string" && body.batchId ? body.batchId : null
@@ -94,33 +99,51 @@ export async function POST(req: NextRequest) {
   }
   if (!(await canAccessLocation(user, locationId))) return err("Tidak ada akses ke lokasi ini", 403)
 
-  const item = await prisma.inventoryItem.findFirst({
-    where: { id: itemId, organizationId: user.organizationId },
-    select: { id: true, name: true, costPrice: true, isTrackable: true },
-  })
-  if (!item) return err("Item tidak ditemukan", 404)
-  // Item yang stoknya tidak dilacak tidak punya saldo maupun batch. Kejadiannya
-  // tetap perlu tercatat — hanya tidak ada stok yang bisa dikurangi.
-  if (batchId && !item.isTrackable) {
-    return err("Item ini tidak dilacak stoknya, jadi tidak memiliki batch")
-  }
-
-  let batchCost: number | null = null
-  if (batchId) {
-    const batch = await prisma.stockBatch.findFirst({
-      where: { id: batchId, organizationId: user.organizationId, itemId, locationId, quantity: { gt: 0 } },
-      select: { costPrice: true },
-    })
-    if (!batch) return err("Batch tidak ditemukan atau stoknya sudah habis", 404)
-    batchCost = batch.costPrice == null ? null : Number(batch.costPrice)
-  }
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify([locationId, itemId, batchId, type, quantity, note, evidenceUrl]))
+    .digest("hex")
+  const key = { organizationId: user.organizationId, clientRequestId }
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      // A retry waits for the first save to commit before it checks stock.
+      const lockKey = `stock-adjustment:${user.organizationId}:${clientRequestId}`
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`
+      const existing = await tx.stockAdjustment.findUnique({
+        where: { organizationId_clientRequestId: key },
+        include: ADJUSTMENT_INCLUDE,
+      })
+      if (existing) {
+        if (existing.createdById !== user.id || existing.requestHash !== requestHash) {
+          return err("ID pengiriman sudah digunakan untuk catatan lain", 409)
+        }
+        return { adjustment: existing, created: false }
+      }
+
+      const item = await tx.inventoryItem.findFirst({
+        where: { id: itemId, organizationId: user.organizationId },
+        select: { costPrice: true, isTrackable: true },
+      })
+      if (!item) return err("Item tidak ditemukan", 404)
+      if (batchId && !item.isTrackable) {
+        return err("Item ini tidak dilacak stoknya, jadi tidak memiliki batch")
+      }
+
+      let batchCost: number | null = null
+      if (batchId) {
+        const batch = await tx.stockBatch.findFirst({
+          where: { id: batchId, organizationId: user.organizationId, itemId, locationId, quantity: { gt: 0 } },
+          select: { costPrice: true },
+        })
+        if (!batch) return err("Batch tidak ditemukan atau stoknya sudah habis", 404)
+        batchCost = batch.costPrice == null ? null : Number(batch.costPrice)
+      }
+
       const unitCost = batchCost ?? (item.costPrice == null ? null : Number(item.costPrice))
       const adjustment = await tx.stockAdjustment.create({
         data: {
-          organizationId: user.organizationId,
+          ...key,
+          requestHash,
           locationId,
           itemId,
           batchId,
@@ -157,13 +180,15 @@ export async function POST(req: NextRequest) {
           after: { type, itemId, locationId, batchId, quantity, note, stockReduced: item.isTrackable },
         },
       })
-      return tx.stockAdjustment.findUnique({
+      const saved = await tx.stockAdjustment.findUniqueOrThrow({
         where: { id: adjustment.id },
-        include: { item: true, location: true, batch: true },
+        include: ADJUSTMENT_INCLUDE,
       })
-    })
-    const [withActor] = result ? await attachActors(user.organizationId, [result]) : [null]
-    return ok(withActor, 201)
+      return { adjustment: saved, created: true }
+    }, { isolationLevel: "ReadCommitted" })
+    if (isResponse(result)) return result
+    const [withActor] = await attachActors(user.organizationId, [result.adjustment])
+    return ok(withActor, result.created ? 201 : 200)
   } catch (error) {
     if (error instanceof StockError) return err(error.message, 409)
     console.error("Create stock adjustment failed:", error)

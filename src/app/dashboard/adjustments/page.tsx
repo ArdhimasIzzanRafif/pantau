@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertTriangle, CalendarClock, Camera, ChevronDown, ClipboardMinus, Gift, ImageIcon,
   Loader2, MapPin, PackageX, Plus, SearchX, Trash2, TrendingDown, User, X,
@@ -78,6 +78,8 @@ export default function AdjustmentsPage() {
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const submitInFlight = useRef(false)
+  const clientRequestId = useRef<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
   const [locationId, setLocationId] = useState("")
@@ -165,17 +167,24 @@ export default function AdjustmentsPage() {
   }
 
   async function submit() {
+    if (submitInFlight.current || uploading || !canEdit) return
+    submitInFlight.current = true
     setSubmitting(true)
     setError("")
     try {
+      const requestId = clientRequestId.current ??= crypto.randomUUID()
       const response = await fetch("/api/stock-adjustments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId, itemId, batchId: batchId || null, type, quantity: Number(quantity), note, evidenceUrl }),
+        body: JSON.stringify({
+          clientRequestId: requestId,
+          locationId, itemId, batchId: batchId || null, type, quantity: Number(quantity), note, evidenceUrl,
+        }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error ?? "Gagal menyimpan kejadian stok")
-      setAdjustments((current) => [body, ...current])
+      clientRequestId.current = null
+      setAdjustments((current) => [body, ...current.filter(row => row.id !== body.id)])
       setQuantity("")
       setNote("")
       setBatchId("")
@@ -184,6 +193,7 @@ export default function AdjustmentsPage() {
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Gagal menyimpan kejadian stok")
     } finally {
+      submitInFlight.current = false
       setSubmitting(false)
     }
   }
@@ -227,7 +237,7 @@ export default function AdjustmentsPage() {
               <h2 id="adjustment-form-title" className="text-lg font-bold text-slate-900">Catat Pengurangan Stok</h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">Lengkapi informasi kejadian dan barang yang berkurang.</p>
             </div>
-            <button type="button" onClick={() => setShowForm(false)} aria-label="Tutup formulir" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"><X className="h-4.5 w-4.5" strokeWidth={2.5} /></button>
+            <button type="button" onClick={() => setShowForm(false)} disabled={submitting} aria-label="Tutup formulir" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"><X className="h-4.5 w-4.5" strokeWidth={2.5} /></button>
           </div>
           <FormAlert message={error} onClose={() => setError("")} />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -321,6 +331,7 @@ export default function AdjustmentsPage() {
             <button
               type="button"
               onClick={() => setShowForm(false)}
+              disabled={submitting}
               className="min-h-12 rounded-xl border border-slate-200 px-4 py-3 font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               Batal

@@ -295,6 +295,8 @@ export default function POSPage() {
   const [wasteQty, setWasteQty] = useState("")
   const [wasteNote, setWasteNote] = useState("")
   const [wasteSubmitting, setWasteSubmitting] = useState(false)
+  const wasteSubmitInFlight = useRef(false)
+  const wasteRequestId = useRef<string | null>(null)
   const [wasteError, setWasteError] = useState("")
   const [wasteSaved, setWasteSaved] = useState("")
 
@@ -1221,14 +1223,17 @@ export default function POSPage() {
   const wasteReady = !!wasteItemId && wasteQtyNumber > 0 && wasteNoteTrimmed.length >= 3
 
   async function submitWaste() {
-    if (!selectedLocation) return
+    if (!selectedLocation || !wasteReady || wasteSubmitInFlight.current) return
+    wasteSubmitInFlight.current = true
     setWasteSubmitting(true)
     setWasteError("")
     try {
+      const requestId = wasteRequestId.current ??= crypto.randomUUID()
       const res = await fetch("/api/stock-adjustments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          clientRequestId: requestId,
           locationId: selectedLocation.id,
           itemId: wasteItemId,
           type: wasteType,
@@ -1238,6 +1243,7 @@ export default function POSPage() {
       })
       const body = await res.json()
       if (!res.ok) throw new Error(body.error ?? "Gagal mencatat barang rusak")
+      wasteRequestId.current = null
       setWasteSaved(`${selectedWasteItem?.name ?? "Item"} tercatat`)
       setWasteQty("")
       setWasteNote("")
@@ -1248,6 +1254,7 @@ export default function POSPage() {
     } catch (error) {
       setWasteError(error instanceof Error ? error.message : "Gagal mencatat barang rusak")
     } finally {
+      wasteSubmitInFlight.current = false
       setWasteSubmitting(false)
     }
   }
@@ -1266,7 +1273,7 @@ export default function POSPage() {
           pencatatannya disediakan langsung di sini. */}
       {showWaste && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:px-4">
-          <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-[2px]" onClick={() => setShowWaste(false)} />
+          <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-[2px]" onClick={() => { if (!wasteSubmitInFlight.current) setShowWaste(false) }} />
           <div className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
 
             <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
@@ -1282,6 +1289,7 @@ export default function POSPage() {
               </div>
               <button
                 onClick={() => setShowWaste(false)}
+                disabled={wasteSubmitting}
                 className="-mr-1 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
@@ -1415,6 +1423,7 @@ export default function POSPage() {
                 <button
                   type="button"
                   onClick={() => setShowWaste(false)}
+                  disabled={wasteSubmitting}
                   className="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
                 >
                   Batal

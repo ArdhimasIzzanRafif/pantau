@@ -6,7 +6,7 @@ import { canAccessLocation } from "@/lib/location-access"
 import { asOrderError, deductOrderStock } from "@/lib/pos-orders"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { guestBillKey } from "@/lib/guest-bill"
-import { STOCK_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
+import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 
 // Multiple orders may be paid together only within the same customer session.
 export async function POST(req: NextRequest) {
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
           data: { totalSales: { increment: combinedTotal }, totalOrders: { increment: orders.length } },
         })
       }
-    }, STOCK_TRANSACTION_OPTIONS)
+    }, POS_TRANSACTION_OPTIONS)
   } catch (error) {
     if (error instanceof OpnameQuietPeriodError && error.kind === "POS_COOLDOWN") {
       return ok({

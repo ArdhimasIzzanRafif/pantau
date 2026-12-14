@@ -5,7 +5,7 @@ import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
 import { asOrderError, deductOrderStock } from "@/lib/pos-orders"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
-import { STOCK_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
+import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 
 // POST /api/pos/orders/:id/pay — process payment on a held order
 export async function POST(
@@ -127,7 +127,7 @@ export async function POST(
           shift: { select: { id: true, shiftNumber: true } },
         },
       })
-    }, STOCK_TRANSACTION_OPTIONS)
+    }, POS_TRANSACTION_OPTIONS)
 
     return ok(order)
   } catch (error) {

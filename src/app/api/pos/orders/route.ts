@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
-import { STOCK_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
+import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 import {
   asOrderError,
   deductOrderStock,
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest) {
           shift: { select: { id: true, shiftNumber: true } },
         },
       })
-    }, STOCK_TRANSACTION_OPTIONS)
+    }, POS_TRANSACTION_OPTIONS)
 
     return ok(order, 201)
   } catch (error) {

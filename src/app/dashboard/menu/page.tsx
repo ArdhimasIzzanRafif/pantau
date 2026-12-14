@@ -867,7 +867,12 @@ export default function MenuPage() {
 
       // Delete removed groups
       for (const id of deletedGroupIds) {
-        await fetch(`/api/modifiers/${id}`, { method: "DELETE" })
+        const response = await fetch(`/api/modifiers/${id}`, { method: "DELETE" })
+        if (!response.ok) {
+          const data = await response.json().catch(() => null)
+          setError(data?.error ?? "Gagal menghapus grup modifier. Perubahan menu belum lengkap.")
+          return
+        }
       }
 
       // Save each inline modifier group
@@ -889,20 +894,36 @@ export default function MenuPage() {
         }
         if (g.id) {
           const r = await fetch(`/api/modifiers/${g.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
-          if (r.ok) savedGroupIds.push(g.id)
+          if (!r.ok) {
+            const data = await r.json().catch(() => null)
+            setError(data?.error ?? `Gagal menyimpan variasi ${payload.name}. Perubahan menu belum lengkap.`)
+            return
+          }
+          savedGroupIds.push(g.id)
         } else {
           const r = await fetch("/api/modifiers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
-          if (r.ok) { const d = await r.json(); savedGroupIds.push(d.id) }
+          if (!r.ok) {
+            const data = await r.json().catch(() => null)
+            setError(data?.error ?? `Gagal menyimpan variasi ${payload.name}. Perubahan menu belum lengkap.`)
+            return
+          }
+          const data = await r.json()
+          savedGroupIds.push(data.id)
         }
       }
 
       // Sync assignments (handles order + any new ones without menuItemId for existing items)
       if (savedGroupIds.length > 0 || deletedGroupIds.length > 0) {
-        await fetch(`/api/menu/${menuId}/modifiers`, {
+        const response = await fetch(`/api/menu/${menuId}/modifiers`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ groupIds: savedGroupIds }),
         })
+        if (!response.ok) {
+          const data = await response.json().catch(() => null)
+          setError(data?.error ?? "Gagal menghubungkan variasi ke menu. Perubahan menu belum lengkap.")
+          return
+        }
       }
 
       setShowModal(false)

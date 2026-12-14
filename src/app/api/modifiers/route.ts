@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { denyUnlessCanEdit } from "@/lib/feature-access"
 import { parseModifierQuantity } from "@/lib/modifier-quantity"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 
 export async function GET(_req: NextRequest) {
   const user = await requireAuth()
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
     }
 
     return created
-  })
+  }, STOCK_TRANSACTION_OPTIONS)
 
   return ok(group, 201)
 }

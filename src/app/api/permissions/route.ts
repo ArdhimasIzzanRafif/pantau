@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse } from "@/lib/api-helpers"
-import { normalizeOrgPermissions } from "@/lib/permissions"
+import { getEffectivePermissions, normalizeOrgPermissions } from "@/lib/permissions"
 import type { Prisma } from "@prisma/client"
 
 export async function GET() {
@@ -17,7 +17,7 @@ export async function GET() {
   const visiblePermissions = user.role === "OWNER"
     ? permissions
     : ["ADMIN_GUDANG", "SUPERVISOR", "KASIR"].includes(user.role)
-      ? { [user.role]: permissions[user.role as keyof typeof permissions] ?? {} }
+      ? { [user.role]: getEffectivePermissions(user.role, permissions) }
       : {}
 
   return NextResponse.json(visiblePermissions, {

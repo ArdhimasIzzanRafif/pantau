@@ -5,6 +5,7 @@ import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
+import { historyDateRange } from "@/lib/sales-history"
 import {
   asOrderError,
   deductOrderStock,
@@ -36,10 +37,11 @@ export async function GET(req: NextRequest) {
   // QR orders = OPEN orders without a shift (came from customer-facing menu)
   if (qr === "true") { where.status = "OPEN"; where.shiftId = null }
   if (date) {
-    const d = new Date(date)
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    const end = new Date(start.getTime() + 86400000)
-    where.createdAt = { gte: start, lt: end }
+    try {
+      where.createdAt = historyDateRange(new URLSearchParams({ from: date, to: date }))
+    } catch {
+      return err("Tanggal tidak valid")
+    }
   }
 
   const orders = await prisma.pOSOrder.findMany({

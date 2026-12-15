@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { err, isResponse, ok, requireAuth } from "@/lib/api-helpers"
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
         await consumeNeedLinks(tx, user.organizationId, user.id, line.itemId, warehouseId, dibuat.order.id)
       }
       return dibuat
-    })
+    }, STOCK_TRANSACTION_OPTIONS)
     if (!manual) jadwalkanPengirimanPesanan()
     return ok({ id: hasil.order.id, shortCode: hasil.shortCode, waDiantrekan: hasil.terkirim }, 201)
   } catch (error) {

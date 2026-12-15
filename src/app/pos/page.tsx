@@ -297,6 +297,8 @@ export default function POSPage() {
   const [wasteSubmitting, setWasteSubmitting] = useState(false)
   const wasteSubmitInFlight = useRef(false)
   const wasteRequestId = useRef<string | null>(null)
+  const payInFlight = useRef(false)
+  const paymentRequest = useRef<{ body: string; key: string } | null>(null)
   const [wasteError, setWasteError] = useState("")
   const [wasteSaved, setWasteSaved] = useState("")
 
@@ -953,6 +955,7 @@ export default function POSPage() {
   }
 
   async function handlePay() {
+    if (payInFlight.current) return
     if (!selectedLocation) {
       setPayError("Pilih outlet terlebih dahulu")
       return
@@ -974,6 +977,7 @@ export default function POSPage() {
       return
     }
 
+    payInFlight.current = true
     setPayError(null)
     setPaying(true)
     try {
@@ -1032,14 +1036,19 @@ export default function POSPage() {
             taxPercent, notes: null,
             payment: { method: paymentMethod, amount: paymentMethod === "CASH" ? cashAmountNum : chargeTotal, reference: isDeliveryPlatform || paymentMethod === "OTHER" ? platformOrderNumber || null : paymentRef || null },
           }
+      const serializedBody = JSON.stringify(body)
+      if (!heldOrderId && paymentRequest.current?.body !== serializedBody) {
+        paymentRequest.current = { body: serializedBody, key: crypto.randomUUID() }
+      }
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json", ...(!heldOrderId && paymentRequest.current ? { "Idempotency-Key": paymentRequest.current.key } : {}) },
+        body: serializedBody,
       })
 
       if (res.ok) {
         const order = await res.json()
+        paymentRequest.current = null
         setLastOrder(order)
         setShowPaymentModal(false)
         setShowReceipt(true)
@@ -1062,6 +1071,7 @@ export default function POSPage() {
     } catch (paymentError) {
       setPayError(paymentError instanceof Error ? paymentError.message : "Tidak dapat terhubung ke server. Periksa koneksi internet.")
     } finally {
+      payInFlight.current = false
       setPaying(false)
     }
   }
@@ -1124,6 +1134,7 @@ export default function POSPage() {
   }
 
   function resetOrder() {
+    paymentRequest.current = null
     setCart([])
     setTableNumber("")
     setCustomerName("")

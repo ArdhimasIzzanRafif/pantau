@@ -6,6 +6,7 @@ import { canAccessLocation } from "@/lib/location-access"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 import { historyDateRange } from "@/lib/sales-history"
+import { paymentRequestIdentity, findPaymentRequestOrder, recordPaymentRequest, PaymentRequestConflict } from "@/lib/pos-payment-request"
 import {
   asOrderError,
   deductOrderStock,
@@ -111,12 +112,15 @@ export async function POST(req: NextRequest) {
     String(today.getDate()).padStart(2, "0")
 
   try {
+    const requestIdentity = shouldHold ? null : paymentRequestIdentity(req.headers.get("Idempotency-Key"), body, user.organizationId)
     const order = await prisma.$transaction(async (tx) => {
       // Order yang hanya ditahan belum mengubah stok. Kunci lokasi baru wajib
       // saat pembayaran langsung akan membukukan POS_SALE.
       if (!shouldHold) {
         const locationExists = await lockStockFlowLocation(tx, user.organizationId, locationId)
         if (!locationExists) throw new Error("LOCATION_UNAVAILABLE")
+        const previousOrder = await findPaymentRequestOrder(tx, requestIdentity, user)
+        if (previousOrder) return previousOrder
         const lockedCooldown = await getPosCooldown(user.organizationId, locationId, tx)
         if (lockedCooldown.locked) {
           throw new OpnameQuietPeriodError("POS_COOLDOWN", lockedCooldown.secondsRemaining)
@@ -242,6 +246,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      await recordPaymentRequest(tx, requestIdentity, user, newOrder.id)
       return tx.pOSOrder.findUnique({
         where: { id: newOrder.id },
         include: {
@@ -256,6 +261,7 @@ export async function POST(req: NextRequest) {
 
     return ok(order, 201)
   } catch (error) {
+    if (error instanceof PaymentRequestConflict) return err(error.message, 409)
     if (error instanceof OpnameQuietPeriodError && error.kind === "POS_COOLDOWN") {
       return ok({
         error: `Opname baru disimpan — transaksi ditahan ${error.secondsRemaining} detik`,

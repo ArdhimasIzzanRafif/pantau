@@ -8,6 +8,7 @@ function transaction(reduction = -180) {
   const movements: { itemId: string; quantity: number }[] = []
   const ingredient = (cost: number) => ({ isTrackable: true, costPrice: cost })
   const tx = {
+    location: { findFirst: async () => null },
     pOSOrderItem: { findMany: async () => [{ menuItemId: "latte", qty: 2, modifiers: [{ optionId: "oat" }] }] },
     inventoryItem: { findMany: async () => [{ id: "latte", isTrackable: false, costPrice: null }] },
     recipeItem: { findMany: async () => [{ parentItemId: "latte", childItemId: "milk", quantity: 180, childItem: ingredient(18.416667) }] },

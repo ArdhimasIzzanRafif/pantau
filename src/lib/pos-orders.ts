@@ -3,6 +3,7 @@ import Decimal from "decimal.js-light"
 import { consumeStock, addStock, StockError } from "@/lib/stock-ledger"
 import { getDiscountScheduleStatus } from "@/lib/discount-schedule"
 import { posStockMovementNote } from "@/lib/stock-movement-presentation"
+import { consumeUnbatchedPosStock } from "@/lib/pos-unbatched-stock"
 
 type Tx = Prisma.TransactionClient
 
@@ -432,6 +433,13 @@ export async function deductOrderStock(
     throw new OrderValidationError("Modifier mengurangi bahan melebihi takaran resep. Periksa pilihan pesanan.")
   }
 
+  const unbatched = await consumeUnbatchedPosStock(tx, {
+    ...input,
+    debits: [...requirements].filter(([, r]) => r.isTrackable && r.quantity > 0).map(([itemId, r]) => ({
+      itemId, quantity: r.quantity, note: posStockMovementNote(input.orderNumber, r.includesModifier),
+    })),
+  })
+
   for (const [itemId, requirement] of requirements) {
     if (requirement.quantity === 0) continue
     if (!requirement.isTrackable) {
@@ -440,6 +448,11 @@ export async function deductOrderStock(
       continue
     }
 
+    if (unbatched) {
+      if (requirement.costPrice == null) cogsComplete = false
+      else cogsAmount += requirement.quantity * requirement.costPrice
+      continue
+    }
     const consumed = await consumeStock(tx, {
       organizationId: input.organizationId,
       itemId,

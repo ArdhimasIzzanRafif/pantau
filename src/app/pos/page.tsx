@@ -1210,12 +1210,13 @@ export default function POSPage() {
   useEffect(() => {
     if (!showWaste || wasteLoaded) return
     let aborted = false
-    void fetch("/api/inventory?includeMenuItems=1")
+    void fetch("/api/inventory?active=true")
       .then(async (res) => (res.ok ? await res.json() as WasteItem[] : []))
       .then((list) => {
         if (aborted) return
-        setWasteItems(list)
-        setWasteItemId((current) => current || list[0]?.id || "")
+        const materials = list.filter((item) => item.isTrackable)
+        setWasteItems(materials)
+        setWasteItemId((current) => current || materials[0]?.id || "")
         setWasteLoaded(true)
       })
       .catch(() => {
@@ -1327,31 +1328,25 @@ export default function POSPage() {
               )}
 
               <div>
-                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Item</label>
+                <label htmlFor="pos-waste-material" className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Bahan Master Inventori</label>
                 {wasteItems.length === 0 ? (
                   <div className="flex h-12 items-center gap-2 rounded-xl border border-dashed border-slate-200 px-3.5 text-sm text-slate-400">
                     {wasteLoaded
-                      ? "Belum ada item di master inventori atau menu"
-                      : <><Loader2 className="h-4 w-4 animate-spin" /> Memuat daftar item...</>}
+                      ? "Belum ada bahan dengan stok terlacak di Master Inventori"
+                      : <><Loader2 className="h-4 w-4 animate-spin" /> Memuat daftar bahan...</>}
                   </div>
                 ) : (
                   <div className="relative">
                     <select
+                      id="pos-waste-material"
                       value={wasteItemId}
                       onChange={(event) => setWasteItemId(event.target.value)}
                       className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm font-semibold text-slate-900 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
                     >
-                      {[
-                        { label: "Menu", list: wasteItems.filter((item) => item.isMenuItem) },
-                        { label: "Bahan & Inventori", list: wasteItems.filter((item) => !item.isMenuItem) },
-                      ].filter((group) => group.list.length > 0).map((group) => (
-                        <optgroup key={group.label} label={group.label}>
-                          {group.list.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}{item.sku ? ` · ${item.sku}` : ""}{item.isTrackable ? "" : " · tidak dilacak"}
-                            </option>
-                          ))}
-                        </optgroup>
+                      {wasteItems.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} · {item.unit}{item.sku ? ` · ${item.sku}` : ""}
+                        </option>
                       ))}
                     </select>
                     <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1437,10 +1432,8 @@ export default function POSPage() {
 
             <div className="space-y-3 border-t border-slate-100 bg-slate-50 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500">
-                <span className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${selectedWasteItem && !selectedWasteItem.isTrackable ? "bg-slate-400" : "bg-amber-500"}`} />
-                {selectedWasteItem && !selectedWasteItem.isTrackable
-                  ? "Stok item ini tidak dilacak, jadi tidak ada saldo yang berkurang. Kejadian tetap tercatat atas nama Anda."
-                  : "Stok di outlet ini langsung berkurang dan tercatat atas nama Anda di kartu stok serta audit."}
+                <span className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                Stok bahan di outlet ini langsung berkurang sesuai jumlah yang dicatat. Nama pencatat tersimpan di kartu stok dan audit.
               </p>
               <div className="flex gap-2.5">
                 <button

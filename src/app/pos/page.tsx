@@ -1272,6 +1272,18 @@ export default function POSPage() {
 
   return (
     <div className="h-full flex flex-col bg-slate-900 overflow-hidden">
+      {selectedLocation && canRecordWaste && !showWaste && !showCartSheet && (
+        <button
+          type="button"
+          onClick={() => { setShowMoreMenu(false); setShowWaste(true); setWasteError("") }}
+          aria-label="Catat barang rusak atau waste"
+          aria-haspopup="dialog"
+          title="Catat barang rusak atau waste"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-950/25 transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 active:scale-95 md:bottom-6 md:left-6"
+        >
+          <Plus className="h-6 w-6" aria-hidden="true" />
+        </button>
+      )}
       {/* Toast barang rusak */}
       {wasteSaved && (
         <div role="status" className="app-toast-enter fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-sm items-center gap-2.5 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 shadow-lg">
@@ -1285,14 +1297,14 @@ export default function POSPage() {
       {showWaste && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:px-4">
           <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-[2px]" onClick={() => { if (!wasteSubmitInFlight.current) setShowWaste(false) }} />
-          <div className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="pos-waste-title" className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
 
             <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
                 <ClipboardMinus className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-base font-bold text-slate-900">Catat Barang Rusak</h2>
+                <h2 id="pos-waste-title" className="text-base font-bold text-slate-900">Catat Barang Rusak & Waste</h2>
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
                   <MapPin className="h-3 w-3 shrink-0" />
                   <span className="truncate">{selectedLocation?.name}</span>

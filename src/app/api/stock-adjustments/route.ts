@@ -6,6 +6,7 @@ import { err, isResponse, ok, requireAuth } from "@/lib/api-helpers"
 import { denyUnlessCanEdit } from "@/lib/feature-access"
 import { canAccessLocation, getAccessibleLocationIds } from "@/lib/location-access"
 import { consumeStock, StockError } from "@/lib/stock-ledger"
+import { STOCK_TRANSACTION_OPTIONS } from "@/lib/stock-transaction"
 import { attachActors } from "@/lib/actors"
 import { STOCK_ADJUSTMENT_NOTE_MAX_LENGTH } from "@/lib/stock-adjustment-validation"
 
@@ -185,7 +186,7 @@ export async function POST(req: NextRequest) {
         include: ADJUSTMENT_INCLUDE,
       })
       return { adjustment: saved, created: true }
-    }, { isolationLevel: "ReadCommitted" })
+    }, { ...STOCK_TRANSACTION_OPTIONS, isolationLevel: "ReadCommitted" })
     if (isResponse(result)) return result
     const [withActor] = await attachActors(user.organizationId, [result.adjustment])
     return ok(withActor, result.created ? 201 : 200)

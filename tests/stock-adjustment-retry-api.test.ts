@@ -83,6 +83,21 @@ test("retries only record one adjustment and reduce stock once", { timeout: 60_0
     assert.equal(Number((await database.stockBalance.findUniqueOrThrow({ where: { id: balance.id } })).quantity), 6)
     assert.equal((await saveAsCashier({ ...tooMany, quantity: 1 })).status, 201, "A failed transaction must not consume the key")
     assert.equal(Number((await database.stockBalance.findUniqueOrThrow({ where: { id: balance.id } })).quantity), 5)
+
+    const delayedIncident = { ...cashierIncident, clientRequestId: randomUUID() }
+    const lockKey = `stock-adjustment:${organizationId}:${delayedIncident.clientRequestId}`
+    let delayedSave: ReturnType<typeof saveAsCashier> | undefined
+    await database.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`
+      delayedSave = saveAsCashier(delayedIncident)
+      // Simulate a concurrent save taking longer than Prisma's default five seconds.
+      await new Promise((resolve) => setTimeout(resolve, 6_000))
+    }, { timeout: 15_000 })
+    assert(delayedSave)
+    const delayedResult = await delayedSave
+    assert.equal(delayedResult.status, 201, JSON.stringify(delayedResult.data))
+    assert.equal((await saveAsCashier(delayedIncident)).data.id, delayedResult.data.id)
+    assert.equal(Number((await database.stockBalance.findUniqueOrThrow({ where: { id: balance.id } })).quantity), 4)
   } finally {
     try {
       if (organizationId) await deleteOrganizationData(database, organizationId)

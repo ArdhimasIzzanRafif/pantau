@@ -1069,7 +1069,7 @@ export default function MenuPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                        <span title={menu.category ?? undefined} className="inline-block max-w-24 truncate align-middle text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
                           {menu.category ?? "—"}
                         </span>
                       </td>

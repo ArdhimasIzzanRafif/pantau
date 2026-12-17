@@ -396,7 +396,7 @@ export default function GoodsReceiptPage() {
 
   /** Satu penerimaan untuk seluruh bahan aktif pesanan; bahan & jumlah sisa terisi. */
   function openOrderReceipt(order: PesananSupplier) {
-    // Belum dikonfirmasi supplier → form dibuka dalam mode darurat (wajib alasan + foto).
+    // Belum dikonfirmasi supplier → form dibuka dalam mode darurat dengan alasan.
     setAlasanTanpaKonfirmasi(order.dikonfirmasi ? null : "")
     const rowsPesanan = order.lines
       .filter((line) => line.status === "ACTIVE" && sisaTerkonfirmasi(line) > 0)
@@ -499,7 +499,6 @@ export default function GoodsReceiptPage() {
 
     const issues: string[] = []
     if (!locationId) issues.push("Pilih lokasi penerimaan barang")
-    if (!photoUrl) issues.push("Foto surat jalan atau barang wajib diunggah")
     if ((purchaseOrder || pesananBanyak) && alasanTanpaKonfirmasi !== null && alasanTanpaKonfirmasi.trim().length < 5) {
       issues.push("Isi alasan barang datang tanpa konfirmasi supplier (minimal 5 huruf)")
     }
@@ -1155,7 +1154,7 @@ export default function GoodsReceiptPage() {
           {(purchaseOrder || pesananBanyak) && alasanTanpaKonfirmasi !== null && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
               <p className="text-sm font-semibold text-amber-900">Barang datang tanpa konfirmasi supplier</p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-800">Supplier belum memastikan pesanan ini. Penerimaan tetap boleh dicatat, tetapi wajib alasan dan foto barang/surat jalan, dan owner akan mendapat peringatan untuk dicek.</p>
+              <p className="mt-1 text-xs leading-relaxed text-amber-800">Supplier belum memastikan pesanan ini. Isi alasan penerimaan. Foto barang/surat jalan opsional, dan owner akan mendapat peringatan untuk dicek.</p>
               <label className="mt-3 block text-sm font-medium text-slate-700">Alasan <span className="text-red-500">*</span>
                 <textarea value={alasanTanpaKonfirmasi} onChange={(e) => setAlasanTanpaKonfirmasi(e.target.value)} rows={2} maxLength={300}
                   placeholder="mis. supplier konfirmasi lewat telepon, barang langsung diantar"
@@ -1247,10 +1246,10 @@ export default function GoodsReceiptPage() {
             </div>
           </div>
 
-          {/* Upload foto — wajib */}
+          {/* Foto struk opsional. */}
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
-              Foto Struk <span className="text-red-500">*</span>
+              Foto Struk <span className="text-xs font-normal text-slate-400">(opsional)</span>
             </label>
             {photoUrl ? (
               <div className="relative w-full">

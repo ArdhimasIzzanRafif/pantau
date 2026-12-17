@@ -189,9 +189,6 @@ export async function recordGoodsReceipt(
           if (alasan.length < 5) {
             throw new StockError(`Pesanan ${line.orderCode} masih menunggu konfirmasi supplier. Isi alasan barang datang tanpa konfirmasi.`)
           }
-          if (typeof body.imageUrl !== "string" || !body.imageUrl) {
-            throw new StockError("Barang yang datang tanpa konfirmasi wajib disertai foto barang/surat jalan")
-          }
           tanpaKonfirmasi = { alasan: alasan.slice(0, 300), shortCode: line.orderCode }
         }
       } else if (purchaseOrderId) {
@@ -205,13 +202,12 @@ export async function recordGoodsReceipt(
         for (const line of order.lines) linkedLines.set(line.itemId, line)
         // Penerimaan normal hanya setelah supplier memastikan barangnya ada.
         // Barang yang ternyata sudah datang tetap boleh dicatat, tetapi tidak
-        // diam-diam: wajib alasan dan foto, dan owner mendapat peringatan.
+        // diam-diam: wajib alasan, dan owner mendapat peringatan.
         if (!sudahDikonfirmasi(order)) {
           const alasan = teks(body.tanpaKonfirmasi)
           if (alasan.length < 5) {
             throw new StockError(`Pesanan #${order.shortCode} belum dikonfirmasi supplier. Tandai sudah dikonfirmasi, atau isi alasan barang datang tanpa konfirmasi.`)
           }
-          if (typeof body.imageUrl !== "string" || !body.imageUrl) throw new StockError("Barang yang datang tanpa konfirmasi wajib disertai foto barang/surat jalan")
           tanpaKonfirmasi = { alasan: alasan.slice(0, 300), shortCode: order.shortCode }
         }
       }

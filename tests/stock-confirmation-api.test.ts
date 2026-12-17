@@ -41,17 +41,53 @@ test("penerimaan dan pembayaran tetap utuh saat database memerlukan lebih dari l
     await db.$executeRawUnsafe(`CREATE TRIGGER qa_slow_payment BEFORE INSERT ON "POSPayment" FOR EACH ROW EXECUTE FUNCTION qa_slow_confirmation()`)
 
     await t.test("barang masuk 10 Beef tersimpan sekali dan harga/HPP tetap benar", async () => {
-      const body = { locationId: warehouse.id, clientRequestId: randomUUID(), imageUrl: "/uploads/qa-only.jpg", items: [{ itemId: beef.id, inputQuantity: 10, inputUnit: "base", inputUnitCost: 10_000 }] }
+      const body = { locationId: warehouse.id, clientRequestId: randomUUID(), items: [{ itemId: beef.id, inputQuantity: 10, inputUnit: "base", inputUnitCost: 10_000 }] }
       const result = await post("/api/goods-receipts", body)
       assert.equal(result.status, baseline ? 500 : 201, JSON.stringify(result))
       assert.equal(await db.goodsReceipt.count({ where: { organizationId: org.id } }), baseline ? 0 : 1)
       if (baseline) return
       assert.equal(Number((await db.stockBalance.findUniqueOrThrow({ where: { itemId_locationId: { itemId: beef.id, locationId: warehouse.id } } })).quantity), 10)
       assert.equal(Number((await db.inventoryItem.findUniqueOrThrow({ where: { id: beef.id } })).costPrice), 10_000)
+      assert.equal((await db.goodsReceipt.findUniqueOrThrow({ where: { id: String(result.data.id) } })).imageUrl, null)
       const repeat = await post("/api/goods-receipts", body)
       assert.equal(repeat.status, 200, JSON.stringify(repeat))
       assert.equal(repeat.data.id, result.data.id)
       assert.equal(await db.stockMovement.count({ where: { referenceId: String(result.data.id), type: "GOODS_IN" } }), 1)
+    })
+
+    await t.test("pesanan belum dikonfirmasi dapat diterima tanpa foto dengan alasan", { skip: baseline }, async () => {
+      const supplier = await db.supplier.create({ data: { organizationId: org.id, name: "Supplier foto opsional" } })
+      for (const grouped of [false, true]) {
+        const order = grouped ? await db.purchaseOrder.create({ data: {
+          organizationId: org.id, supplierId: supplier.id, locationId: warehouse.id,
+          shortCode: randomUUID(), message: "Pesanan pengujian",
+        } }) : null
+        const line = await db.purchaseRequest.create({ data: {
+          organizationId: org.id, supplierId: supplier.id, locationId: warehouse.id,
+          itemId: beef.id, quantity: 1, priority: 1, orderCode: randomUUID(), message: "Pesanan pengujian",
+          purchaseOrderId: order?.id,
+        } })
+        const body = {
+          locationId: warehouse.id, supplierId: supplier.id, clientRequestId: randomUUID(),
+          ...(order ? { purchaseOrderId: order.id } : { purchaseRequestId: line.id }),
+          items: [{ itemId: beef.id, inputQuantity: 1, inputUnit: "base", inputUnitCost: 10_000 }],
+        }
+        assert.equal((await post("/api/goods-receipts", body)).status, 400, "Alasan penerimaan tetap wajib")
+        const result = await post("/api/goods-receipts", { ...body, tanpaKonfirmasi: "Barang sudah tiba secara fisik" })
+        assert.equal(result.status, 201, JSON.stringify(result))
+        assert.equal((await db.goodsReceipt.findUniqueOrThrow({ where: { id: String(result.data.id) } })).imageUrl, null)
+        assert.equal((await db.purchaseRequest.findUniqueOrThrow({ where: { id: line.id } })).status, "FULFILLED")
+      }
+    })
+
+    await t.test("foto yang disertakan tetap tersimpan", { skip: baseline }, async () => {
+      const imageUrl = "/uploads/qa-only.jpg"
+      const result = await post("/api/goods-receipts", {
+        locationId: warehouse.id, clientRequestId: randomUUID(), imageUrl,
+        items: [{ itemId: beef.id, inputQuantity: 1, inputUnit: "base", inputUnitCost: 10_000 }],
+      })
+      assert.equal(result.status, 201, JSON.stringify(result))
+      assert.equal((await db.goodsReceipt.findUniqueOrThrow({ where: { id: String(result.data.id) } })).imageUrl, imageUrl)
     })
     const directBody = { locationId: outlet.id, shiftId: shift.id, items: [{ menuItemId: burger.id, qty: 1 }], payment: { method: "CASH", amount: 20_000 } }
     await t.test("bayar langsung dari stok nol berhasil dan mencatat minus, pembayaran, HPP, serta shift", async () => {

@@ -23,12 +23,12 @@ export async function GET(req: NextRequest) {
   }
   const context = await getLowStockTransferContext(user.organizationId, alertIds)
   if (!context) return err("Tautan stok tidak berlaku atau outlet belum memiliki gudang pemenuhan", 410)
-  // Owner bisnis tetap mempunyai akses penuh. Selain Owner, tautan WA hanya
-  // boleh diproses Admin Gudang yang memang ditugaskan ke gudang penerima.
+  // Owner bisnis tetap mempunyai akses penuh. Petugas gudang yang ditugaskan,
+  // termasuk supervisor, dapat menindaklanjuti tautan WA gudang.
   const authorizedRecipient = user.role === "OWNER"
-    || (user.role === "ADMIN_GUDANG" && await isAssignedToLocation(user, context.warehouse.id))
+    || (["ADMIN_GUDANG", "SUPERVISOR"].includes(user.role) && await isAssignedToLocation(user, context.warehouse.id))
   if (!authorizedRecipient) {
-    return err("Tautan ini hanya dapat dibuka oleh Owner atau Admin Gudang yang ditugaskan ke gudang penerima", 403)
+    return err("Tautan ini hanya dapat dibuka oleh Owner atau petugas yang ditugaskan ke gudang penerima", 403)
   }
   if (context.lines.length === 0) {
     return err("Semua stok pada tautan ini sudah pulih atau sedang diproses dalam transfer lain", 409)

@@ -182,9 +182,9 @@ export async function POST(req: NextRequest) {
     const context = await getLowStockTransferContext(user.organizationId, lowStockAlertIds)
     if (!context || context.lines.length === 0) return err("Kebutuhan stok ini sudah pulih atau sedang diproses", 409)
     const authorizedRecipient = user.role === "OWNER"
-      || (user.role === "ADMIN_GUDANG" && await isAssignedToLocation(user, context.warehouse.id))
+      || (["ADMIN_GUDANG", "SUPERVISOR"].includes(user.role) && await isAssignedToLocation(user, context.warehouse.id))
     if (!authorizedRecipient) {
-      return err("Tautan ini hanya dapat diproses oleh Owner atau Admin Gudang yang ditugaskan ke gudang penerima", 403)
+      return err("Tautan ini hanya dapat diproses oleh Owner atau petugas yang ditugaskan ke gudang penerima", 403)
     }
     if (fromLocationId !== context.warehouse.id || toLocationId !== context.outlet.id) {
       return err("Gudang atau outlet tidak sesuai dengan peringatan stok", 409)

@@ -131,7 +131,7 @@ export async function POST(req: Request) {
         : null
 
       // Kode PO format lama yang masih aktif → alur lama per bahan.
-      if (referencedOrderCode && (!referencedRequest || referencedRequest.status === "ACTIVE")) {
+      if (referencedRequest?.status === "ACTIVE") {
         await prosesFormatLama(tx, ctxLama, referencedRequest)
         return
       }
@@ -142,7 +142,7 @@ export async function POST(req: Request) {
         senderPhone, devicePhone, senderName, message, receivedAt, eventKey, providerInboxId,
         attachment,
         // Kode PO lama yang sudah selesai: diusulkan ke pesanan yang aktif.
-        kodeTertutup: referencedRequest ? { kode: referencedRequest.orderCode, command: parsed?.command ?? null, quantity: parsed?.quantity ?? null } : null,
+        kodeTertutup: referencedRequest ? { id: referencedRequest.id, kode: referencedRequest.orderCode, command: parsed?.command ?? null, quantity: parsed?.quantity ?? null } : null,
       })
       efek = hasil.efek
       if (hasil.formatLama) {

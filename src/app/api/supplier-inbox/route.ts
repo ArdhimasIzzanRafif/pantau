@@ -30,7 +30,13 @@ export async function GET(req: NextRequest) {
     organizationId: user.organizationId,
     supplierId: { not: null },
     ...lokasi,
-    ...(filter === "all" ? {} : { processingStatus: "NEEDS_REVIEW" }),
+    ...(filter === "all"
+      ? { AND: [{ OR: [
+        { processingStatus: { not: "CLOSED" } },
+        { purchaseOrderId: { not: null } },
+        { purchaseRequestId: { not: null } },
+      ] }] }
+      : { processingStatus: "NEEDS_REVIEW" }),
   }
   const [items, total, review] = await Promise.all([
     prisma.incomingWhatsAppMessage.findMany({

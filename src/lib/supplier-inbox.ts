@@ -130,7 +130,7 @@ const ringkasPesanan = (order: PesananAktif) =>
 
 /**
  * Memproses satu pesan WA masuk. Prinsip: "fleksibel di depan, tegas di
- * belakang" — semua pesan dari supplier disimpan, tetapi pesanan hanya
+ * belakang" — pesan yang terkait pesanan disimpan, tetapi pesanan hanya
  * berubah otomatis bila jawabannya pasti. Selebihnya masuk kotak masuk
  * ("Perlu ditinjau") dengan usulan satu klik, dan penanggung jawab gudang
  * diberi tahu lewat WA.
@@ -150,7 +150,7 @@ export async function prosesPesanSupplier(tx: Tx, ctx: {
   providerInboxId: string | null
   attachment: { url: string | null; fileName: string | null; type: string | null }
   /// Balasan menyebut kode PO lama yang sudah selesai/dibatalkan.
-  kodeTertutup?: { kode: string; command: SupplierReplyCommand | null; quantity: number | null } | null
+  kodeTertutup?: { id: string; kode: string; command: SupplierReplyCommand | null; quantity: number | null } | null
 }): Promise<{ efek: EfekWa[]; formatLama?: { requestId: string | null } }> {
   const { organizationId, supplier } = ctx
   const efek: EfekWa[] = []
@@ -165,9 +165,10 @@ export async function prosesPesanSupplier(tx: Tx, ctx: {
 
   const simpan = (data: {
     status: "MATCHED" | "NEEDS_REVIEW" | "REJECTED" | "CLOSED"; note: string; kind: string
-    orderId?: string | null; usulan?: Usulan | null
+    orderId?: string | null; requestId?: string | null; usulan?: Usulan | null
   }) => tx.incomingWhatsAppMessage.create({ data: {
     organizationId, supplierId: supplier?.id ?? null, purchaseOrderId: data.orderId ?? null,
+    purchaseRequestId: data.requestId ?? null,
     eventKey: ctx.eventKey, providerInboxId: ctx.providerInboxId, devicePhone: ctx.devicePhone,
     senderPhone: ctx.senderPhone, senderName: ctx.senderName, message: ctx.message, receivedAt: ctx.receivedAt,
     attachmentUrl: ctx.attachment.url, attachmentName: ctx.attachment.fileName,
@@ -233,6 +234,25 @@ export async function prosesPesanSupplier(tx: Tx, ctx: {
 
   const kodePendek = awal.kind === "STANDAR" ? awal.reply.shortCode : awal.shortCode
   const aktif = await pesananAktifSupplier(tx, organizationId, supplier.id)
+  const legacy = await tx.purchaseRequest.findMany({
+    where: { organizationId, supplierId: supplier.id, status: "ACTIVE", purchaseOrderId: null }, select: { id: true }, take: 2,
+  })
+
+  // Nomor supplier dapat pula dipakai untuk percakapan pribadi. Tanpa pesanan
+  // aktif, hanya pesan yang menyebut kode pesanan milik supplier ini yang
+  // relevan sebagai jejak; pesan bebas tidak boleh masuk kotak pengadaan.
+  if (aktif.length === 0 && legacy.length === 0) {
+    if (kodePendek) {
+      const lama = await tx.purchaseOrder.findFirst({
+        where: { organizationId, supplierId, shortCode: kodePendek }, select: { id: true },
+      })
+      if (lama) await simpan({ status: "CLOSED", kind: awal.kind, orderId: lama.id, note: `Pesanan #${kodePendek} sudah selesai` })
+    } else if (ctx.kodeTertutup) {
+      await simpan({ status: "CLOSED", kind: awal.kind, requestId: ctx.kodeTertutup.id,
+        note: `Pesanan ${ctx.kodeTertutup.kode} sudah selesai` })
+    }
+    return { efek }
+  }
 
   // ── Kode pesanan lama/tertutup → usulkan pesanan yang aktif ─────────────
   const kodeTertutup = ctx.kodeTertutup ?? null
@@ -285,22 +305,7 @@ export async function prosesPesanSupplier(tx: Tx, ctx: {
 
   // ── Menentukan pesanan yang dituju ───────────────────────────────────────
   if (!target) {
-    const legacy = await tx.purchaseRequest.findMany({
-      where: { organizationId, supplierId: supplier.id, status: "ACTIVE", purchaseOrderId: null }, select: { id: true }, take: 2,
-    })
     if (aktif.length === 0 && legacy.length > 0) return { efek, formatLama: { requestId: legacy.length === 1 ? legacy[0].id : null } }
-    if (aktif.length === 0) {
-      // Invoice sering datang SETELAH barang diterima: simpan ke pesanan terakhir.
-      if (awal.kind === "LAMPIRAN") {
-        const terakhir = await tx.purchaseOrder.findFirst({
-          where: { organizationId, supplierId: supplier.id, createdAt: { gte: new Date(ctx.receivedAt.getTime() - 30 * 86_400_000) } },
-          orderBy: { createdAt: "desc" }, select: { id: true, shortCode: true },
-        })
-        if (terakhir) return simpanLampiran(terakhir.id, terakhir.shortCode, null)
-      }
-      await simpan({ status: "CLOSED", kind: awal.kind, note: "Tidak ada pesanan aktif dari supplier ini" })
-      return { efek }
-    }
     if (aktif.length + legacy.length > 1) {
       if (awal.kind === "BASA_BASI") { await simpan({ status: "CLOSED", kind: awal.kind, note: "Tidak perlu tindakan" }); return { efek } }
       const incoming = await simpan({ status: "NEEDS_REVIEW", kind: awal.kind, note: "Supplier punya beberapa pesanan aktif",

@@ -61,7 +61,8 @@ export async function GET(req: NextRequest) {
   const orders = await prisma.pOSOrder.findMany({ where, include: salesHistoryInclude, orderBy, skip: (page - 1) * take, take })
   return ok({
     items: orders.map(order => ({
-      id: order.id, orderNumber: order.orderNumber, paidAt: order.paidAt, createdAt: order.createdAt,
+      id: order.id, orderNumber: order.orderNumber, platformOrderNumber: order.platformOrderNumber,
+      paidAt: order.paidAt, createdAt: order.createdAt,
       location: order.location, cashierName: salesCashier(order), shiftId: order.shiftId,
       subtotal: order.subtotal, discountAmount: order.discountAmount, taxAmount: order.taxAmount, total: order.total,
       items: order.items.map(item => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, subtotal: item.subtotal, notes: item.notes,

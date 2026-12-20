@@ -29,6 +29,14 @@ type POSShift = {
   cashier: { name: string | null }; location: { name: string }
 }
 
+type Sale = {
+  id: string; orderNumber: string; platformOrderNumber: string | null
+  paidAt: string | null; createdAt: string; total: number | string
+  location: { name: string }; cashierName: string
+  items: { id: string; name: string; qty: number; subtotal: number | string; modifiers: string[] }[]
+  paymentMethods: string[]
+}
+
 type TransferItem = { id: string; quantity: number; item: { name: string; unit: string } }
 type Transfer = {
   id: string; status: string; notes: string | null; createdAt: string
@@ -74,6 +82,7 @@ const OPNAME_STATUS: Record<string, { label: string; color: string }> = {
 }
 
 const TABS = [
+  { key: "sales",        label: "Penjualan",     icon: ClipboardList },
   { key: "shift",        label: "Tutup Shift",  icon: Clock },
   { key: "opname",       label: "Opname",        icon: ClipboardList },
   { key: "transfer",     label: "Transfer",       icon: ArrowLeftRight },
@@ -247,10 +256,11 @@ export default function AuditPage() {
   const { data: session, status: sessionStatus } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role
   const isOwner = role === "OWNER"
-  const [tab, setTab] = useState("shift")
+  const [tab, setTab] = useState("sales")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [shifts,    setShifts]    = useState<POSShift[]>([])
+  const [sales,     setSales]     = useState<Sale[]>([])
   const [transfers, setTransfers] = useState<Transfer[]>([])
   const [opnames,   setOpnames]   = useState<Opname[]>([])
   const [receipts,  setReceipts]  = useState<GoodsReceipt[]>([])
@@ -261,6 +271,11 @@ export default function AuditPage() {
   const [shiftLocation, setShiftLocation] = useState("")
   const [shiftPage,     setShiftPage]     = useState(1)
   const [shiftPages,    setShiftPages]    = useState(1)
+  const [salesFrom,     setSalesFrom]     = useState("")
+  const [salesTo,       setSalesTo]       = useState("")
+  const [salesLocation, setSalesLocation] = useState("")
+  const [salesPage,     setSalesPage]     = useState(1)
+  const [salesPages,    setSalesPages]    = useState(1)
   const [trPage,  setTrPage]  = useState(1)
   const [trPages, setTrPages] = useState(1)
   const [opPage,  setOpPage]  = useState(1)
@@ -290,8 +305,8 @@ export default function AuditPage() {
   const [grLocation,    setGrLocation]    = useState("")
   const [grDownloading, setGrDownloading] = useState(false)
 
-  const visibleTabs = isOwner ? TABS : TABS.filter((item) => item.key !== "shift")
-  const activeTab = !isOwner && tab === "shift" ? "opname" : tab
+  const visibleTabs = isOwner ? TABS : TABS.filter((item) => item.key !== "shift" && item.key !== "sales")
+  const activeTab = !isOwner && (tab === "shift" || tab === "sales") ? "opname" : tab
 
   const fetchData = useCallback(async (page = 1) => {
     if (sessionStatus === "loading" || !role) return
@@ -301,7 +316,19 @@ export default function AuditPage() {
     setLoading(true)
     setError("")
     try {
-      if (activeTab === "shift") {
+      if (activeTab === "sales") {
+        const p = new URLSearchParams({ page: String(page) })
+        if (salesLocation) p.set("locationId", salesLocation)
+        if (salesFrom) p.set("from", salesFrom)
+        if (salesTo) p.set("to", salesTo)
+        const res = await fetch(`/api/pos/sales-history?${p}`, { signal: controller.signal })
+        if (!res.ok) throw new Error("Riwayat penjualan gagal dimuat")
+        const data = await res.json()
+        setSales(data.items)
+        setSalesPage(data.page)
+        setSalesPages(data.pages)
+        setTotals((prev) => ({ ...prev, sales: data.total }))
+      } else if (activeTab === "shift") {
         const shiftParams = new URLSearchParams({ status: "CLOSED", page: String(page), history: "1" })
         if (shiftLocation) shiftParams.set("locationId", shiftLocation)
         if (shiftFrom)     shiftParams.set("from",       shiftFrom)
@@ -359,7 +386,7 @@ export default function AuditPage() {
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
-  }, [sessionStatus, role, activeTab, shiftLocation, shiftFrom, shiftTo, trFrom, trTo, trLocation, opFrom, opTo, opLocation, grFrom, grTo, grLocation])
+  }, [sessionStatus, role, activeTab, salesLocation, salesFrom, salesTo, shiftLocation, shiftFrom, shiftTo, trFrom, trTo, trLocation, opFrom, opTo, opLocation, grFrom, grTo, grLocation])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => { void fetchData() }, 0)
@@ -396,11 +423,11 @@ export default function AuditPage() {
     setDownloading(type)
     setError("")
     const params = new URLSearchParams({ type, history: "1" })
-    if (shiftFrom)     params.set("from",       shiftFrom)
-    if (shiftTo)       params.set("to",         shiftTo)
-    if (shiftLocation) params.set("locationId", shiftLocation)
+    if (salesFrom)     params.set("from",       salesFrom)
+    if (salesTo)       params.set("to",         salesTo)
+    if (salesLocation) params.set("locationId", salesLocation)
     try {
-      const res = await fetch(`/api/pos/shifts/export?${params}`)
+      const res = await fetch(`/api/pos/sales-history?${params}&format=xlsx`)
       if (!res.ok) {
         const data = await res.json()
         throw new Error(data.error || "Ekspor gagal. Silakan coba lagi.")
@@ -424,6 +451,7 @@ export default function AuditPage() {
   const hasActiveFilter = (activeTab === "transfer" && (trFrom || trTo || trLocation)) ||
     (activeTab === "opname" && (opFrom || opTo || opLocation)) ||
     (activeTab === "barang_masuk" && (grFrom || grTo || grLocation)) ||
+    (activeTab === "sales" && (salesFrom || salesTo || salesLocation)) ||
     (activeTab === "shift" && (shiftFrom || shiftTo || shiftLocation))
 
   return (
@@ -438,7 +466,7 @@ export default function AuditPage() {
         </p>
       </div>
 
-      <div className={`grid grid-cols-2 gap-1.5 ${isOwner ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+      <div className={`grid grid-cols-2 gap-1.5 ${isOwner ? "sm:grid-cols-5" : "sm:grid-cols-3"}`}>
         {visibleTabs.map((t) => {
           const Icon = t.icon
           return (
@@ -502,8 +530,31 @@ export default function AuditPage() {
       )}
 
       {/* Closed shift filters and exports. */}
-      {activeTab === "shift" && (
+      {activeTab === "sales" && (
         <>
+          <FilterBar
+            key="sales"
+            locationLabel="Outlet" locationPlaceholder="Semua Outlet"
+            location={salesLocation} onLocation={setSalesLocation} locations={exportLocations}
+            from={salesFrom} onFrom={setSalesFrom} to={salesTo} onTo={setSalesTo}
+            onReset={() => { setSalesFrom(""); setSalesTo(""); setSalesLocation("") }}
+            count={totals.sales ?? 0}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ExportCard title="Riwayat Penjualan"
+              desc="Rincian setiap transaksi lengkap dengan produk, harga, dan metode bayar"
+              onDownload={() => downloadExcel("transaction")}
+              downloading={downloading === "transaction"}
+              disabled={loading || downloading !== null || count === 0} />
+            <ExportCard title="Per Produk"
+              desc="Produk mana yang paling laku dan berapa total omzetnya"
+              onDownload={() => downloadExcel("product")}
+              downloading={downloading === "product"}
+              disabled={loading || downloading !== null || count === 0} />
+          </div>
+        </>
+      )}
+      {activeTab === "shift" && (
           <FilterBar
             key={activeTab}
             locationLabel="Outlet" locationPlaceholder="Semua Outlet"
@@ -512,23 +563,6 @@ export default function AuditPage() {
             onReset={() => { setShiftFrom(""); setShiftTo(""); setShiftLocation("") }}
             count={count}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <ExportCard
-              title="Riwayat Penjualan"
-              desc="Rincian setiap transaksi lengkap dengan produk, harga, dan metode bayar"
-              onDownload={() => downloadExcel("transaction")}
-              downloading={downloading === "transaction"}
-              disabled={loading || downloading !== null || count === 0}
-            />
-            <ExportCard
-              title="Per Produk"
-              desc="Produk mana yang paling laku dan berapa total omzetnya"
-              onDownload={() => downloadExcel("product")}
-              downloading={downloading === "product"}
-              disabled={loading || downloading !== null || count === 0}
-            />
-          </div>
-        </>
       )}
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
@@ -540,6 +574,40 @@ export default function AuditPage() {
 
         ) : error ? (
           <div className="p-6 text-center text-sm text-slate-500">Data tidak ditampilkan karena permintaan gagal. <button className="text-blue-600 underline" onClick={() => void fetchData()}>Coba lagi</button></div>
+        ) : activeTab === "sales" ? (
+          sales.length === 0
+            ? <EmptyState icon={ClipboardList} text={hasActiveFilter ? "Tidak ada penjualan pada filter ini" : "Belum ada penjualan"} />
+            : <>
+                <div className="divide-y divide-slate-100">
+                  {sales.map((sale) => (
+                    <details key={sale.id} className="group px-4 py-3.5 sm:px-5 sm:py-4">
+                      <summary className="flex cursor-pointer list-none items-center gap-3 sm:gap-4">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50">
+                          <ClipboardList className="h-4 w-4 text-blue-600" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-800">{sale.orderNumber}</div>
+                          <div className="mt-0.5 truncate text-xs text-slate-400">{sale.location.name} · {sale.cashierName}</div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="whitespace-nowrap text-sm font-semibold text-slate-800">{formatRp(Number(sale.total))}</div>
+                          <div className="whitespace-nowrap text-xs text-slate-400">{fmtDate(sale.paidAt ?? sale.createdAt)}</div>
+                        </div>
+                        <ChevronDown className="hidden h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180 sm:block" />
+                      </summary>
+                      <div className="ml-12 mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                        {sale.platformOrderNumber && <div>No. transaksi sumber: {sale.platformOrderNumber}</div>}
+                        {sale.items.map((item) => (
+                          <div key={item.id}>{item.qty} × {item.name} · {formatRp(Number(item.subtotal))}{item.modifiers.length > 0 && ` · ${item.modifiers.join(", ")}`}</div>
+                        ))}
+                        <div>Metode bayar: {sale.paymentMethods.join(", ") || "—"}</div>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+                <Pagination page={salesPage} pages={salesPages} total={totals.sales} perPage={PER_PAGE} label="transaksi" loading={loading} scrollToRef={listRef} onPageChange={fetchData} />
+              </>
+
         ) : activeTab === "shift" ? (
           shifts.length === 0
             ? <EmptyState icon={Clock} text={hasActiveFilter ? "Tidak ada shift pada filter ini" : "Belum ada shift yang ditutup"} />

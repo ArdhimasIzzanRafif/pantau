@@ -4,6 +4,7 @@ import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation, getAccessibleLocationIds } from "@/lib/location-access"
 import { getOpnameAccess } from "@/lib/opname-access"
 import { OPNAME_SESSION_TTL_MS, releaseOpnameDraft } from "@/lib/opname-session"
+import { STOCK_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 
 class ActiveOpnameError extends Error {
   constructor(readonly operatorName: string | null) {
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
           updatedAt: true,
         },
       })
-    })
+    }, STOCK_TRANSACTION_OPTIONS)
 
     return ok({
       ...draft,
@@ -147,7 +148,11 @@ export async function POST(req: NextRequest) {
     if (error instanceof Error && error.message === "LOCATION_UNAVAILABLE") {
       return err("Lokasi opname sudah tidak tersedia", 409)
     }
-    throw error
+    console.error("Start opname session failed:", error)
+    if (isStockTransactionTimeout(error)) {
+      return err("Proses memulai opname terlalu lama. Silakan coba lagi.", 503)
+    }
+    return err("Gagal memulai opname. Silakan coba lagi.", 500)
   }
 }
 

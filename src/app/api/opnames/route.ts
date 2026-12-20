@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation, getAccessibleLocationIds } from "@/lib/location-access"
 import { getOpnameAccess } from "@/lib/opname-access"
-import { addStock, consumeStock } from "@/lib/stock-ledger"
+import { addStock, consumeStock, StockError } from "@/lib/stock-ledger"
+import { OPNAME_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 import { getOpnameTransactionHold, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { OPNAME_SESSION_TTL_MS } from "@/lib/opname-session"
 import { getHistoryScope } from "@/lib/history-scope"
@@ -437,7 +438,7 @@ export async function POST(req: NextRequest) {
     })
 
       return newOpname
-    })
+    }, OPNAME_TRANSACTION_OPTIONS)
 
     return ok(opname, 201)
   } catch (error) {
@@ -465,6 +466,11 @@ export async function POST(req: NextRequest) {
     if (error instanceof Error && error.message === OPNAME_LOCATION_UNAVAILABLE) {
       return err("Lokasi opname sudah tidak tersedia", 409)
     }
-    throw error
+    if (error instanceof StockError) return err(error.message, 422)
+    console.error("Save opname failed:", error)
+    if (isStockTransactionTimeout(error)) {
+      return err("Opname belum tersimpan karena proses terlalu lama. Silakan coba lagi.", 503)
+    }
+    return err("Gagal menyimpan opname. Periksa riwayat opname sebelum mencoba lagi.", 500)
   }
 }

@@ -590,7 +590,11 @@ export default function OpnamePage() {
         // dipakai lagi; tanpa ini kuncinya baru lepas saat polling berikutnya.
         await Promise.all([fetchOpnames(), fetchBusyLocations()])
       } else {
-        const d = await res.json()
+        const d = await res.json().catch(() => null)
+        if (!d) {
+          setError("Server tidak dapat mengonfirmasi penyimpanan opname. Periksa riwayat opname sebelum mencoba lagi.")
+          return
+        }
         if (res.status === 409 && Array.isArray(d.changedItemIds)) {
           // Server menemukan transaksi pada barang yang dihitung sejak opname
           // dimulai: buka dialog "Perbarui & hitung ulang" untuk barang itu.

@@ -42,6 +42,8 @@ export function SupplierOrders({ canManage, refreshKey, infoBaris, busyId, onDec
   const [cari, setCari] = useState("")
   const [cariDebounced, setCariDebounced] = useState("")
   const [page, setPage] = useState(1)
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
   const [data, setData] = useState<{ items: PesananSupplier[]; total: number; pages: number; counts: Record<Kelompok, number> } | null>(null)
   const [loading, setLoading] = useState(true)
   const [orderId, setOrderId] = useState<string | null>(null)
@@ -68,6 +70,8 @@ export function SupplierOrders({ canManage, refreshKey, infoBaris, busyId, onDec
   const muat = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     const params = new URLSearchParams({ page: String(page), perPage: "10" })
+    if (from) params.set("from", from)
+    if (to) params.set("to", to)
     if (orderId) params.set("id", orderId)
     else {
       if (kelompok) params.set("group", kelompok)
@@ -84,7 +88,7 @@ export function SupplierOrders({ canManage, refreshKey, infoBaris, busyId, onDec
       }
     }
     setLoading(false)
-  }, [page, kelompok, cariDebounced, orderId])
+  }, [page, kelompok, cariDebounced, orderId, from, to])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void muat() }, 0)
@@ -114,6 +118,11 @@ export function SupplierOrders({ canManage, refreshKey, infoBaris, busyId, onDec
     ) : (
       // Toolbar sama dengan tab Data Supplier: cari + filter tersegmen.
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap gap-2 text-sm">
+          <label className="flex items-center gap-2">Dari <input aria-label="Dari tanggal pesanan" type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1) }} className="rounded-lg border border-slate-200 p-2" /></label>
+          <label className="flex items-center gap-2">Sampai <input aria-label="Sampai tanggal pesanan" type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1) }} className="rounded-lg border border-slate-200 p-2" /></label>
+          {(from || to) && <button type="button" onClick={() => { setFrom(""); setTo(""); setPage(1) }} className="rounded-lg border border-slate-200 px-3">Reset</button>}
+        </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative w-full sm:flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

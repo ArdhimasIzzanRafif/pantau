@@ -10,6 +10,7 @@ import { buatPesananSupplier, denganStatus, jadwalkanPengirimanPesanan, pesananI
 import { consumeNeedLinks, NeedLinkExpired, requireUnusedNeedLink } from "@/lib/need-action-link"
 import { markOverdueSupplierResponses } from "@/lib/supplier-message-tracking"
 import { validateWhatsAppRecipient } from "@/lib/whatsapp"
+import { historyDateRange } from "@/lib/sales-history"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -21,6 +22,12 @@ export async function GET(req: NextRequest) {
   await markOverdueSupplierResponses(new Date(), user.organizationId)
 
   const params = req.nextUrl.searchParams
+  let orderDateRange
+  try {
+    orderDateRange = historyDateRange(params)
+  } catch (error) {
+    return err(error instanceof Error ? error.message : "Tanggal tidak valid")
+  }
   const kelompok = params.get("group") as KelompokPesanan | null
   const cari = params.get("q")?.trim() ?? ""
   const hanyaAktif = params.get("active") === "true"
@@ -30,6 +37,7 @@ export async function GET(req: NextRequest) {
 
   const where: Prisma.PurchaseOrderWhereInput = {
     organizationId: user.organizationId,
+    ...(orderDateRange && { createdAt: orderDateRange }),
     ...(locationIds && { locationId: { in: locationIds } }),
     ...(orderId && { id: orderId }),
     ...(hanyaAktif && { lines: { some: { status: "ACTIVE" } } }),

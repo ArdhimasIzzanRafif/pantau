@@ -11,6 +11,7 @@ import { OPNAME_SESSION_TTL_MS } from "@/lib/opname-session"
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
 import { attachOpnameActors, opnameActorIds, opnameMembershipScope } from "@/lib/opname-history"
+import { historyDateRange } from "@/lib/sales-history"
 
 const OPNAME_PERIOD_CONFLICT = "OPNAME_PERIOD_CONFLICT"
 const OPNAME_ACTIVE = "OPNAME_ACTIVE"
@@ -33,11 +34,20 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url)
   const locationId = searchParams.get("locationId")
-  const from       = searchParams.get("from")
-  const to         = searchParams.get("to")
   // Halaman Opname menyaring berdasarkan periode, bukan tanggal pembuatan baris.
   const periodFrom = searchParams.get("periodFrom")
   const periodTo   = searchParams.get("periodTo")
+  let createdDateRange
+  let opnamePeriodRange
+  try {
+    createdDateRange = historyDateRange(searchParams)
+    opnamePeriodRange = historyDateRange(new URLSearchParams({
+      ...(periodFrom && { from: periodFrom }),
+      ...(periodTo && { to: periodTo }),
+    }))
+  } catch (error) {
+    return err(error instanceof Error ? error.message : "Tanggal tidak valid")
+  }
   const page       = Math.max(1, Number(searchParams.get("page") ?? 1))
   const take       = 30
   const historyScope = await getHistoryScope(user, searchParams.get("history") === "1", "LOCATION")
@@ -60,18 +70,8 @@ export async function GET(req: NextRequest) {
         { status: { not: "DRAFT" } },
         { status: "DRAFT", updatedAt: { gte: activeSince } },
       ],
-      ...(from || to ? {
-        createdAt: {
-          ...(from && { gte: new Date(from) }),
-          ...(to && { lte: new Date(to + "T23:59:59.999Z") }),
-        },
-      } : {}),
-      ...(periodFrom || periodTo ? {
-        periodStart: {
-          ...(periodFrom && { gte: new Date(periodFrom) }),
-          ...(periodTo && { lte: new Date(periodTo + "T23:59:59.999Z") }),
-        },
-      } : {}),
+      ...(createdDateRange ? { createdAt: createdDateRange } : {}),
+      ...(opnamePeriodRange ? { periodStart: opnamePeriodRange } : {}),
   }
 
   const [total, opnames] = await Promise.all([

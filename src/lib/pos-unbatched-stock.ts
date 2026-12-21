@@ -4,7 +4,7 @@ import { checkAndCreateLowStockAlert } from "@/lib/stock-alerts"
 
 type Debit = { itemId: string; quantity: number; note: string }
 
-/** POS already holds the outlet stock-flow lock and permits negative stock.
+/** POS already holds the outlet stock-flow lock and checks available stock.
  * Unbatched ingredients can be posted together without changing FEFO handling
  * for any order that consumes a positive batch. No other stock flow uses this.
  */

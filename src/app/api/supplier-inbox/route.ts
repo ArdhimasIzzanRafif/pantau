@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db"
 import { err, isResponse, ok, requireAuth } from "@/lib/api-helpers"
 import { getFeatureAccess } from "@/lib/feature-access"
 import { getAccessibleLocationIds } from "@/lib/location-access"
+import { historyDateRange } from "@/lib/sales-history"
 
 /**
  * Kotak masuk supplier.
@@ -21,6 +22,12 @@ export async function GET(req: NextRequest) {
   const filter = params.get("filter") ?? "review"
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1)
   const perPage = 15
+  let messageDateRange
+  try {
+    messageDateRange = historyDateRange(params)
+  } catch (error) {
+    return err(error instanceof Error ? error.message : "Tanggal tidak valid")
+  }
 
   // Pesan tanpa pesanan tetap mengikuti akses lokasi melalui relasi pesanan.
   const lokasi: Prisma.IncomingWhatsAppMessageWhereInput = locationIds === null ? {} : {
@@ -29,6 +36,7 @@ export async function GET(req: NextRequest) {
   const where: Prisma.IncomingWhatsAppMessageWhereInput = {
     organizationId: user.organizationId,
     supplierId: { not: null },
+    ...(messageDateRange && { receivedAt: messageDateRange }),
     ...lokasi,
     ...(filter === "all"
       ? { AND: [{ OR: [
@@ -47,7 +55,7 @@ export async function GET(req: NextRequest) {
       },
     }),
     prisma.incomingWhatsAppMessage.count({ where }),
-    prisma.incomingWhatsAppMessage.count({ where: { organizationId: user.organizationId, ...lokasi, supplierId: { not: null }, processingStatus: "NEEDS_REVIEW" } }),
+    prisma.incomingWhatsAppMessage.count({ where: { organizationId: user.organizationId, ...lokasi, supplierId: { not: null }, processingStatus: "NEEDS_REVIEW", ...(messageDateRange && { receivedAt: messageDateRange }) } }),
   ])
 
   // Pesanan yang disebut di pesan atau di usulannya, beserta bahan aktifnya (untuk tombol).

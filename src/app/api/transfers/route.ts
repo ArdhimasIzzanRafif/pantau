@@ -13,6 +13,7 @@ import { transferApiError } from "@/lib/transfer-api-error"
 import { dispatchTransferInTx } from "@/lib/transfer-flow"
 import { StockError } from "@/lib/stock-ledger"
 import { parseTransferQuantity } from "@/lib/transfer-quantity"
+import { historyDateRange } from "@/lib/sales-history"
 
 function isTransferStatus(value: string): value is TransferStatus {
   return Object.values(TransferStatus).includes(value as TransferStatus)
@@ -27,8 +28,12 @@ export async function GET(req: NextRequest) {
   const statusList  = (statusParam ?? "").split(",").map((v) => v.trim()).filter(Boolean)
   const status      = statusList.every(isTransferStatus) ? statusList : undefined
   const locationId = searchParams.get("locationId")
-  const from       = searchParams.get("from")
-  const to         = searchParams.get("to")
+  let transferDateRange
+  try {
+    transferDateRange = historyDateRange(searchParams)
+  } catch (error) {
+    return err(error instanceof Error ? error.message : "Tanggal tidak valid")
+  }
   const requestedPage = Number(searchParams.get("page") ?? 1)
   const requestedSize = Number(searchParams.get("perPage") ?? 30)
   const take = Number.isSafeInteger(requestedSize) && requestedSize > 0 ? Math.min(30, requestedSize) : 30
@@ -62,12 +67,7 @@ export async function GET(req: NextRequest) {
           OR: [{ fromLocationId: locationId }, { toLocationId: locationId }],
         }] : []),
       ],
-      ...(from || to ? {
-        createdAt: {
-          ...(from && { gte: new Date(from) }),
-          ...(to && { lte: new Date(to + "T23:59:59.999Z") }),
-        },
-      } : {}),
+      ...(transferDateRange ? { createdAt: transferDateRange } : {}),
   }
 
   // baseWhere sengaja tanpa filter status: dipakai groupBy supaya angka tiap tab

@@ -189,16 +189,21 @@ function KartuPesan({ pesan, data, canManage, onSelesai }: { pesan: Pesan; data:
 export function SupplierInbox({ canManage, onBerubah }: { canManage: boolean; onBerubah?: () => void }) {
   const [filter, setFilter] = useState<"review" | "all">("review")
   const [page, setPage] = useState(1)
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(true)
   const listRef = useRef<HTMLDivElement>(null)
 
   const muat = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
-    const res = await fetch(`/api/supplier-inbox?${new URLSearchParams({ filter, page: String(page) })}`, { cache: "no-store" }).catch(() => null)
+    const params = new URLSearchParams({ filter, page: String(page) })
+    if (from) params.set("from", from)
+    if (to) params.set("to", to)
+    const res = await fetch(`/api/supplier-inbox?${params}`, { cache: "no-store" }).catch(() => null)
     if (res?.ok) setData(await res.json())
     setLoading(false)
-  }, [filter, page])
+  }, [filter, page, from, to])
   useEffect(() => {
     const timer = window.setTimeout(() => { void muat() }, 0)
     return () => window.clearTimeout(timer)
@@ -220,6 +225,11 @@ export function SupplierInbox({ canManage, onBerubah }: { canManage: boolean; on
     <div className="flex gap-1.5 overflow-x-auto pb-1">
       {tab("review", "Perlu ditinjau", data?.counts.review)}
       {tab("all", "Semua pesan")}
+    </div>
+    <div className="flex flex-wrap gap-2 text-sm">
+      <label className="flex items-center gap-2">Dari <input aria-label="Dari tanggal pesan" type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1) }} className="rounded-lg border border-slate-200 p-2" /></label>
+      <label className="flex items-center gap-2">Sampai <input aria-label="Sampai tanggal pesan" type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1) }} className="rounded-lg border border-slate-200 p-2" /></label>
+      {(from || to) && <button type="button" onClick={() => { setFrom(""); setTo(""); setPage(1) }} className="rounded-lg border border-slate-200 px-3">Reset</button>}
     </div>
     <div className={`space-y-3 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
       {data && data.items.length === 0 ? (

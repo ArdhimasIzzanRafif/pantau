@@ -162,14 +162,14 @@ export default function StokPage() {
   function qtyColor(qty: number, min: number | null) {
     if (!min) return "text-slate-700"
     if (qty === 0) return "text-red-600 font-bold"
-    if (qty < min) return "text-orange-600 font-semibold"
+    if (qty <= min) return "text-orange-600 font-semibold"
     return "text-slate-700"
   }
 
   function qtyBg(qty: number, min: number | null) {
     if (!min) return ""
     if (qty === 0) return "bg-red-50"
-    if (qty < min) return "bg-orange-50"
+    if (qty <= min) return "bg-orange-50"
     return ""
   }
 
@@ -177,7 +177,7 @@ export default function StokPage() {
     return items.filter((item) => {
       const qty = item.byLocation[locId] ?? 0
       const min = effectiveMin(item, locId)
-      return min != null && qty < min
+      return min != null && qty <= min
     }).length
   }
 

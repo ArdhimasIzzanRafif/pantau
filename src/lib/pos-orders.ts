@@ -433,6 +433,21 @@ export async function deductOrderStock(
     throw new OrderValidationError("Modifier mengurangi bahan melebihi takaran resep. Periksa pilihan pesanan.")
   }
 
+  const tracked = [...requirements].filter(([, requirement]) => requirement.isTrackable && requirement.quantity > 0)
+  if (input.organizationId === "cmxirem5x0001di3yynvmqe7i" && tracked.length > 0) {
+    const balances = await tx.stockBalance.findMany({
+      where: { organizationId: input.organizationId, locationId: input.locationId, itemId: { in: tracked.map(([itemId]) => itemId) } },
+      select: { itemId: true, quantity: true, item: { select: { name: true } } },
+    })
+    const byItem = new Map(balances.map(balance => [balance.itemId, balance]))
+    for (const [itemId, requirement] of tracked) {
+      const balance = byItem.get(itemId)
+      if (Number(balance?.quantity ?? 0) < requirement.quantity) {
+        throw new OrderValidationError(`Stok ${balance?.item.name ?? "bahan"} tidak cukup. Tersedia ${Number(balance?.quantity ?? 0)}, dibutuhkan ${requirement.quantity}.`)
+      }
+    }
+  }
+
   const unbatched = await consumeUnbatchedPosStock(tx, {
     ...input,
     debits: [...requirements].filter(([, r]) => r.isTrackable && r.quantity > 0).map(([itemId, r]) => ({
@@ -462,10 +477,7 @@ export async function deductOrderStock(
       note: posStockMovementNote(input.orderNumber, requirement.includesModifier),
       referenceId: input.orderId,
       createdById: input.createdById ?? null,
-      // Penjualan tidak boleh gagal hanya karena catatan stok belum sesuai.
-      // Kekurangan tetap dibukukan sebagai saldo minus agar terlihat di opname
-      // dan dapat ditelusuri owner setelah transaksi selesai.
-      allowNegative: true,
+      allowNegative: input.organizationId !== "cmxirem5x0001di3yynvmqe7i",
       ignoreReservation: true,
     })
 

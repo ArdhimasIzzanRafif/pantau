@@ -42,9 +42,9 @@ export async function GET(req: NextRequest) {
       ...(locationId ? [{ locationId }] : []),
     ],
     ...(from || to ? {
-      createdAt: {
-        ...(from && { gte: new Date(from) }),
-        ...(to && { lte: new Date(to + "T23:59:59.999Z") }),
+      receivedAt: {
+        ...(from && { gte: new Date(from + "T00:00:00.000+07:00") }),
+        ...(to && { lte: new Date(to + "T23:59:59.999+07:00") }),
       },
     } : {}),
   }
@@ -54,14 +54,14 @@ export async function GET(req: NextRequest) {
     prisma.goodsReceipt.findMany({
       where,
       include: { location: true, items: { include: { item: true, batch: true } } },
-      orderBy: { createdAt: "desc" },
+      orderBy: { receivedAt: "desc" },
       ...(all ? {} : { skip: (page - 1) * take, take }),
     }),
   ])
   if (exportExcel) {
     const headers = ["Tanggal", "Lokasi", "Supplier", "No. Surat Jalan", "Item", "Satuan Beli", "Qty Beli", "Qty Masuk Stok", "Satuan Stok", "Harga Beli/Unit (Rp)", "Total (Rp)", "Catatan"]
     const rows = receipts.flatMap((receipt) => receipt.items.map((item) => ({
-      "Tanggal": new Date(receipt.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+      "Tanggal": new Date(receipt.receivedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
       "Lokasi": receipt.location.name,
       "Supplier": receipt.supplier ?? "—",
       "No. Surat Jalan": receipt.receiptNumber ?? "—",

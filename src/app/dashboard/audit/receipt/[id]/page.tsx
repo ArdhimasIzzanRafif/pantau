@@ -23,7 +23,7 @@ type ReceiptItem = {
 }
 type GoodsReceipt = {
   id: string; supplier: string | null; receiptNumber: string | null
-  notes: string | null; imageUrl: string | null; createdAt: string
+  notes: string | null; imageUrl: string | null; receivedAt: string
   location: { name: string }; items: ReceiptItem[]
 }
 
@@ -33,7 +33,7 @@ function formatRp(n: number) {
 function fmtDate(s: string) {
   return new Date(s).toLocaleDateString("id-ID", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
   })
 }
 
@@ -81,7 +81,7 @@ export default function ReceiptDetailPage() {
             <h1 className="text-xl font-bold text-slate-900">Penerimaan Barang</h1>
             <span className="bg-green-100 text-green-700 text-xs font-medium px-2 py-0.5 rounded-full">Diterima</span>
           </div>
-          <p className="text-sm text-slate-400">{fmtDate(data.createdAt)}</p>
+          <p className="text-sm text-slate-400">{fmtDate(data.receivedAt)}</p>
         </div>
       </div>
 

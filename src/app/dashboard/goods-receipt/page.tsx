@@ -38,6 +38,7 @@ type Item = {
 type Receipt = {
   id: string
   createdAt: string
+  receivedAt: string
   supplier: string | null
   receiptNumber: string | null
   notes: string | null
@@ -1830,9 +1831,9 @@ export default function GoodsReceiptPage() {
                           {!focusedInventory && r.supplier && <span className="font-normal text-slate-400">· {r.supplier}</span>}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
-                          {new Date(r.createdAt).toLocaleDateString("id-ID", {
+                          {new Date(r.receivedAt).toLocaleDateString("id-ID", {
                             day: "numeric", month: "short", year: "numeric",
-                            hour: "2-digit", minute: "2-digit",
+                            hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
                           })}
                           {r.receiptNumber && <span className="break-all font-mono">{r.receiptNumber}</span>}
                         </div>

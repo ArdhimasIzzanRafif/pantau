@@ -66,7 +66,7 @@ type ReceiptItem = {
   item: { name: string; unit: string }
 }
 type GoodsReceipt = {
-  id: string; supplier: string | null; receiptNumber: string | null; notes: string | null; createdAt: string
+  id: string; supplier: string | null; receiptNumber: string | null; notes: string | null; receivedAt: string
   location: { id: string; name: string }; items: ReceiptItem[]
 }
 
@@ -716,7 +716,7 @@ export default function AuditPage() {
                           {!focusedInventory && gr.supplier ? `dari ${gr.supplier} · ` : ""}{gr.items.length} item
                         </div>
                       </div>
-                      <div className="shrink-0 whitespace-nowrap text-right text-xs text-slate-400">{fmtDate(gr.createdAt)}</div>
+                      <div className="shrink-0 whitespace-nowrap text-right text-xs text-slate-400">{fmtDate(gr.receivedAt)}</div>
                     </RowLink>
                   ))}
                 </div>

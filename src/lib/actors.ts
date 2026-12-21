@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db"
+import { sourceCashierName } from "@/lib/sales-history"
 
 /**
  * Melekatkan pelaku pada baris riwayat. StockMovement dan StockAdjustment
@@ -30,4 +31,57 @@ export async function attachActors<T extends { createdById: string | null }>(
     ...row,
     createdBy: row.createdById ? actorById.get(row.createdById) ?? null : null,
   }))
+}
+
+export async function attachStockMovementActors<T extends {
+  type: string
+  locationId: string
+  referenceId: string | null
+  createdById: string | null
+}>(organizationId: string, rows: T[]) {
+  const opnameIds = new Set<string>()
+  const orderIds = new Set<string>()
+  for (const row of rows) {
+    if (row.createdById || !row.referenceId) continue
+    if (row.type === "OPNAME_CORRECTION") opnameIds.add(row.referenceId)
+    if (row.type === "POS_SALE") orderIds.add(row.referenceId)
+  }
+
+  const [opnames, orders] = await Promise.all([
+    opnameIds.size ? prisma.stockOpname.findMany({
+      where: { organizationId, id: { in: [...opnameIds] } },
+      select: { id: true, locationId: true, reviewedById: true, createdById: true },
+    }) : [],
+    orderIds.size ? prisma.pOSOrder.findMany({
+      where: { organizationId, id: { in: [...orderIds] } },
+      select: { id: true, locationId: true, cashierId: true, notes: true },
+    }) : [],
+  ])
+  const opnameById = new Map(opnames.map(opname => [opname.id, opname]))
+  const orderById = new Map(orders.map(order => [order.id, order]))
+  const resolvedRows = rows.map(row => {
+    let actorId = row.createdById
+    let importedCashier: string | null = null
+    if (!actorId && row.referenceId) {
+      if (row.type === "OPNAME_CORRECTION") {
+        const opname = opnameById.get(row.referenceId)
+        if (opname?.locationId === row.locationId) actorId = opname.reviewedById ?? opname.createdById
+      } else if (row.type === "POS_SALE") {
+        const order = orderById.get(row.referenceId)
+        if (order?.locationId === row.locationId) {
+          actorId = order.cashierId
+          importedCashier = sourceCashierName(order.notes)
+        }
+      }
+    }
+    return { createdById: actorId, importedCashier }
+  })
+  const resolvedActors = await attachActors(organizationId, resolvedRows)
+  return rows.map((row, index) => {
+    const { createdBy, importedCashier } = resolvedActors[index]
+    return {
+      ...row,
+      createdBy: createdBy ?? (importedCashier ? { name: importedCashier, email: "", role: "KASIR" } : null),
+    }
+  })
 }

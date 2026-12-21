@@ -1,5 +1,7 @@
 "use client"
 
+import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
+
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 
 import { useState, useEffect, useCallback, useRef } from "react"
@@ -274,9 +276,13 @@ export default function AuditPage() {
   const [shiftLocation, setShiftLocation] = useState("")
   const [shiftPage,     setShiftPage]     = useState(1)
   const [shiftPages,    setShiftPages]    = useState(1)
-  const [salesFrom,     setSalesFrom]     = useState("")
-  const [salesTo,       setSalesTo]       = useState("")
-  const [salesLocation, setSalesLocation] = useState("")
+  const salesDefaults = focusedInventory ? FOCUSED_INVENTORY_PERIOD : null
+  const [selectedSalesFrom, setSalesFrom] = useState<string | null>(null)
+  const [selectedSalesTo, setSalesTo] = useState<string | null>(null)
+  const [selectedSalesLocation, setSalesLocation] = useState<string | null>(null)
+  const salesFrom = selectedSalesFrom ?? salesDefaults?.from ?? ""
+  const salesTo = selectedSalesTo ?? salesDefaults?.to ?? ""
+  const salesLocation = selectedSalesLocation ?? salesDefaults?.locationId ?? ""
   const [salesPage,     setSalesPage]     = useState(1)
   const [salesPages,    setSalesPages]    = useState(1)
   const [trPage,  setTrPage]  = useState(1)
@@ -537,7 +543,7 @@ export default function AuditPage() {
       {activeTab === "sales" && (
         <>
           <FilterBar
-            key="sales"
+            key={focusedInventory ? "sales-focused" : "sales"}
             locationLabel="Outlet" locationPlaceholder="Semua Outlet"
             location={salesLocation} onLocation={setSalesLocation} locations={exportLocations}
             from={salesFrom} onFrom={setSalesFrom} to={salesTo} onTo={setSalesTo}

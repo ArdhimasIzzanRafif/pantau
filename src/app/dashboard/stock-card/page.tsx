@@ -1,5 +1,7 @@
 "use client"
 
+import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
+
 import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
@@ -143,9 +145,13 @@ function StockCardContent() {
   const [items, setItems] = useState<Item[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [itemId, setItemId] = useState(searchParams.get("itemId") ?? "")
-  const [locationId, setLocationId] = useState(searchParams.get("locationId") ?? "")
-  const [from, setFrom] = useState(searchParams.get("from") ?? localDate(30))
-  const [to, setTo] = useState(searchParams.get("to") ?? localDate())
+  const defaults = focusedInventory ? FOCUSED_INVENTORY_PERIOD : null
+  const [selectedLocation, setLocationId] = useState(searchParams.get("locationId"))
+  const [selectedFrom, setFrom] = useState(searchParams.get("from"))
+  const [selectedTo, setTo] = useState(searchParams.get("to"))
+  const locationId = selectedLocation ?? defaults?.locationId ?? ""
+  const from = selectedFrom ?? defaults?.from ?? localDate(30)
+  const to = selectedTo ?? defaults?.to ?? localDate()
   const [data, setData] = useState<CardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)

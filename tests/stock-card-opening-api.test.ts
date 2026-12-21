@@ -12,13 +12,13 @@ test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap be
   const pool = new Pool({ connectionString: process.env.DATABASE_URL })
   const db = new PrismaClient({ adapter: new PrismaPg(pool) })
   let organizationId: string | undefined
-  let userId: string | undefined
+  const userIds: string[] = []
   try {
     const marker = randomUUID()
     const org = await db.organization.create({ data: { name: "Stock card test", slug: `stock-card-${marker}`, status: "ACTIVE", plan: "PRO" } })
     organizationId = org.id
     const user = await db.user.create({ data: { name: "Owner test", email: `${marker}@stock-card.invalid` } })
-    userId = user.id
+    userIds.push(user.id)
     await db.organizationUser.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } })
     const location = await db.location.create({ data: { organizationId: org.id, name: "Outlet", type: "OUTLET" } })
     const item = await db.inventoryItem.create({ data: { organizationId: org.id, name: "Beef test", unit: "kg" } })
@@ -51,10 +51,44 @@ test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap be
     assert.ok(Math.abs(second.movements[0].runningBalance - 9.75) < 1e-9)
     assert.equal(new Set([...first.movements, ...second.movements].map((row: { id: string }) => row.id)).size, 55)
     assert.equal((await read()).total, 55)
+
+    const supervisor = await db.user.create({ data: { name: "Supervisor test", email: `supervisor-${marker}@stock-card.invalid` } })
+    userIds.push(supervisor.id)
+    await db.organizationUser.create({ data: { userId: supervisor.id, organizationId, role: "SUPERVISOR" } })
+    const effectiveAt = new Date("2026-11-20T10:00:00+07:00")
+    const opname = await db.stockOpname.create({ data: {
+      organizationId, locationId: location.id, periodStart: effectiveAt, periodEnd: effectiveAt,
+      status: "REVIEWED", reviewedById: supervisor.id, createdById: user.id,
+    } })
+    const order = await db.pOSOrder.create({ data: {
+      organizationId, locationId: location.id, orderNumber: "SALE-TEST",
+      status: "PAID", subtotal: 10_000, total: 10_000, paidAt: effectiveAt,
+      notes: "Kasir sumber: Kasir 3. Metode pembayaran sumber: CASH.",
+    } })
+    const correction = await db.stockMovement.create({ data: {
+      ...scope, effectiveAt, type: "OPNAME_CORRECTION", quantity: 1, referenceId: opname.id,
+    } })
+    const importedSale = await db.stockMovement.create({ data: {
+      ...scope, effectiveAt, type: "POS_SALE", quantity: -1, referenceId: order.id,
+    } })
+    const recordedSale = await db.stockMovement.create({ data: {
+      ...scope, effectiveAt, type: "POS_SALE", quantity: -1, referenceId: order.id, createdById: user.id,
+    } })
+    for (const query of ["", `&itemId=${item.id}`]) {
+      const card = await read(query)
+      const rows = new Map<string, { createdById: string | null; createdBy: { name: string; role: string } | null }>(
+        card.movements.map((row: { id: string }) => [row.id, row]),
+      )
+      assert.equal(rows.get(correction.id)?.createdBy?.role, "SUPERVISOR")
+      assert.equal(rows.get(correction.id)?.createdById, null)
+      assert.equal(rows.get(importedSale.id)?.createdBy?.name, "Kasir 3")
+      assert.equal(rows.get(importedSale.id)?.createdBy?.role, "KASIR")
+      assert.equal(rows.get(recordedSale.id)?.createdBy?.role, "OWNER")
+    }
   } finally {
     try {
       if (organizationId) await deleteOrganizationData(db, organizationId)
-      if (userId) await db.user.delete({ where: { id: userId } })
+      if (userIds.length) await db.user.deleteMany({ where: { id: { in: userIds } } })
     } finally {
       await db.$disconnect()
       await pool.end()

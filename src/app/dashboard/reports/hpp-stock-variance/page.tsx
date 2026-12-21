@@ -1,5 +1,8 @@
 "use client"
 
+import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
+
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
@@ -42,9 +45,13 @@ function formatPercent(value: number | null | undefined) {
 
 export default function HppStockVarianceReportPage() {
   const today = jakartaToday()
-  const [from, setFrom] = useState(`${today.slice(0, 7)}-01`)
-  const [to, setTo] = useState(today)
-  const [locationId, setLocationId] = useState("")
+  const defaults = useFocusedInventoryDisplay() ? FOCUSED_INVENTORY_PERIOD : null
+  const [selectedFrom, setFrom] = useState<string | null>(null)
+  const [selectedTo, setTo] = useState<string | null>(null)
+  const [selectedLocation, setLocationId] = useState<string | null>(null)
+  const from = selectedFrom ?? defaults?.from ?? `${today.slice(0, 7)}-01`
+  const to = selectedTo ?? defaults?.to ?? today
+  const locationId = selectedLocation ?? defaults?.locationId ?? ""
   const [outlets, setOutlets] = useState<Outlet[]>([])
   const [report, setReport] = useState<HppStockVarianceReport | null>(null)
   const [loading, setLoading] = useState(true)

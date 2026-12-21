@@ -38,9 +38,12 @@ export function salesHistoryWhere(organizationId: string, params: URLSearchParam
   }
 }
 
+export function sourceCashierName(notes: string | null) {
+  return notes?.match(/Kasir sumber:\s*([^\n]+?)\.(?:\s|$)/)?.[1]?.trim() || null
+}
+
 export function salesCashier(order: Pick<SalesHistoryOrder, "cashier" | "notes">) {
-  return order.cashier?.name || order.cashier?.email ||
-    order.notes?.match(/Kasir sumber:\s*([^\n]+?)\.(?:\s|$)/)?.[1] || "—"
+  return order.cashier?.name || order.cashier?.email || sourceCashierName(order.notes) || "—"
 }
 
 export function salesPaymentMethod(payment: Pick<SalesHistoryOrder["payments"][number], "method" | "note">) {

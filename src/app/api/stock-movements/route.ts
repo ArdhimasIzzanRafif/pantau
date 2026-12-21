@@ -2,7 +2,7 @@ import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
 import { err, isResponse, ok, requireAuth } from "@/lib/api-helpers"
 import { canAccessLocation, getAccessibleLocationIds } from "@/lib/location-access"
-import { attachActors } from "@/lib/actors"
+import { attachStockMovementActors } from "@/lib/actors"
 
 // Batas atas baris yang boleh ditelusuri dalam satu periode.
 const MAX_ROWS = 2000
@@ -79,20 +79,19 @@ export async function GET(req: NextRequest) {
         take,
       }),
     ])
-    const cappedTotalAll = Math.min(total, MAX_ROWS)
     return ok({
       item: null,
       period: { from, to },
       summary: null,
-      movements: await attachActors(user.organizationId, movements.map((movement) => ({
+      movements: await attachStockMovementActors(user.organizationId, movements.map((movement) => ({
         ...movement,
         quantity: Number(movement.quantity),
       }))),
       batches: [],
-      total: cappedTotalAll,
+      total,
       page,
-      pages: Math.max(1, Math.ceil(cappedTotalAll / take)),
-      truncated: total > MAX_ROWS,
+      pages: Math.max(1, Math.ceil(total / take)),
+      truncated: false,
     })
   }
 
@@ -158,7 +157,7 @@ export async function GET(req: NextRequest) {
   }).filter((movement) => movement.type !== "INITIAL_STOCK")
 
   const cappedTotal = Math.min(total, MAX_ROWS)
-  const pageRows = await attachActors(user.organizationId, windowRows.slice(skip, skip + take))
+  const pageRows = await attachStockMovementActors(user.organizationId, windowRows.slice(skip, skip + take))
 
   return ok({
     item,

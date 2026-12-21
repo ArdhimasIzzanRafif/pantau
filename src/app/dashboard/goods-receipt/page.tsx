@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+
 import { formatNumber } from "@/lib/utils"
 import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
@@ -124,6 +126,7 @@ type KirimanGudang = {
 }
 
 export default function GoodsReceiptPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const canEdit = useCanEdit("GOODS_RECEIPT")
   const { data: session } = useSession()
   const sessionUser = session?.user as { role?: string; locationIds?: string[] } | undefined
@@ -704,7 +707,7 @@ export default function GoodsReceiptPage() {
   // pengguna tidak perlu mencari pesanannya lagi di daftar.
   const tautanSudahDiproses = useRef(false)
   useEffect(() => {
-    if (tautanSudahDiproses.current) return
+    if (focusedInventory || tautanSudahDiproses.current) return
     const id = new URLSearchParams(window.location.search).get("purchaseRequestId")
     if (!id) return
     // Menunggu daftar pesanan selesai dimuat lebih dulu.
@@ -731,12 +734,12 @@ export default function GoodsReceiptPage() {
     // openPurchaseReceipt sengaja tidak masuk daftar: fungsinya dibuat ulang
     // tiap render, dan efek ini hanya boleh berjalan sekali.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [purchaseOrders, ordersLoaded, ordersFailed])
+  }, [purchaseOrders, ordersLoaded, ordersFailed, focusedInventory])
 
   // Tautan "Catat penerimaan" pada kartu pesanan banyak bahan.
   const tautanPesananDiproses = useRef(false)
   useEffect(() => {
-    if (tautanPesananDiproses.current || inventoryItems.length === 0) return
+    if (focusedInventory || tautanPesananDiproses.current || inventoryItems.length === 0) return
     const id = new URLSearchParams(window.location.search).get("purchaseOrderId")
     if (!id) return
     tautanPesananDiproses.current = true
@@ -751,7 +754,7 @@ export default function GoodsReceiptPage() {
       .catch(() => setWarning({ title: "Pesanan belum dapat dimuat", messages: ["Periksa koneksi, lalu buka lagi dari daftar pesanan."] }))
     // openOrderReceipt sengaja tidak masuk daftar: efek ini hanya boleh berjalan sekali.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inventoryItems])
+  }, [inventoryItems, focusedInventory])
 
   // Dibaca dari FAKTA kiriman, bukan dari status balasan terakhir. Supplier
   // sering mengirim obrolan biasa setelah menjawab KIRIM; kalau antreannya
@@ -1015,7 +1018,7 @@ export default function GoodsReceiptPage() {
       <div className="order-[-20] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Barang Masuk</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Catat penerimaan barang dari supplier</p>
+          <p className="text-slate-500 text-sm mt-0.5">{focusedInventory ? "Catat penerimaan barang" : "Catat penerimaan barang dari supplier"}</p>
         </div>
         {!showForm && (
           <button
@@ -1032,7 +1035,7 @@ export default function GoodsReceiptPage() {
 
       {waRetryError && <FormAlert message={waRetryError} onClose={() => setWaRetryError("")} />}
 
-      {kirimanGudang.length > 0 && (
+      {!focusedInventory && kirimanGudang.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-sm">
           <div className="border-b border-indigo-200 bg-indigo-50 px-4 py-4 sm:px-5">
             <h2 className="font-semibold text-slate-900">Kiriman dari Gudang — Menunggu Diterima</h2>
@@ -1056,7 +1059,7 @@ export default function GoodsReceiptPage() {
         </section>
       )}
 
-      {pesananAktifTampil.length > 0 && (
+      {!focusedInventory && pesananAktifTampil.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
           <div className="border-b border-blue-200 bg-blue-50 px-4 py-4 sm:px-5">
             <h2 className="font-semibold text-slate-900">Pesanan Supplier — Menunggu Barang</h2>
@@ -1107,7 +1110,7 @@ export default function GoodsReceiptPage() {
         </section>
       )}
 
-      {dalamPengiriman.length > 0 && (
+      {!focusedInventory && dalamPengiriman.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
           <div className="border-b border-blue-200 bg-blue-50 px-4 py-4 sm:px-5">
             <h2 className="font-semibold text-slate-900">Menunggu Penerimaan dari Supplier</h2>
@@ -1119,7 +1122,7 @@ export default function GoodsReceiptPage() {
         </section>
       )}
 
-      {belumDikirim.length > 0 && (
+      {!focusedInventory && belumDikirim.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
           <div className="border-b border-blue-100 bg-blue-50/60 px-4 py-4 sm:px-5">
             <h2 className="font-semibold text-slate-900">Pesanan yang ditunggu</h2>
@@ -1141,7 +1144,7 @@ export default function GoodsReceiptPage() {
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">
                 {purchaseRequestId || pesananBanyak
                   ? `Terhubung ke pesanan ${pesananBanyak ? `#${pesananBanyak.shortCode}` : purchaseOrder?.orderCode ?? "supplier"}. Gudang, supplier, dan barang sudah terisi; lengkapi hasil penerimaan fisiknya.`
-                  : "Lengkapi informasi penerimaan dan barang dari supplier."}
+                  : focusedInventory ? "Lengkapi informasi penerimaan dan barang." : "Lengkapi informasi penerimaan dan barang dari supplier."}
               </p>
             </div>
             <button type="button" onClick={() => setShowForm(false)} aria-label="Tutup formulir" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600">
@@ -1183,7 +1186,7 @@ export default function GoodsReceiptPage() {
               </div>
               {(purchaseRequestId || pesananBanyak) && <p className="mt-1.5 text-xs text-slate-500">Terkunci sesuai pesanan.</p>}
             </div>
-            <div>
+            {!focusedInventory && <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Supplier {!(purchaseRequestId || pesananBanyak) && <span className="font-normal text-slate-400">(opsional)</span>}
               </label>
@@ -1223,7 +1226,7 @@ export default function GoodsReceiptPage() {
                   {selectedSupplier.contactPerson ? `${selectedSupplier.contactPerson} · ` : ""}{selectedSupplier.phone}
                 </a>
               )}
-            </div>
+            </div>}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">No. Surat Jalan / Invoice</label>
               <StableDraftInput
@@ -1296,7 +1299,7 @@ export default function GoodsReceiptPage() {
                 ) : (
                   <>
                     <Camera className="w-6 h-6 text-slate-400" />
-                    <span className="text-sm text-slate-500">Foto struk dari supplier</span>
+                    <span className="text-sm text-slate-500">{focusedInventory ? "Foto struk penerimaan" : "Foto struk dari supplier"}</span>
                     <span className="text-xs text-slate-400">Klik untuk pilih foto · Maks 2MB</span>
                   </>
                 )}
@@ -1517,7 +1520,7 @@ export default function GoodsReceiptPage() {
                       </div>
                     )}
 
-                    {row.itemId && (
+                    {!focusedInventory && row.itemId && (
                       <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 md:grid-cols-2">
                         <div>
                           <label className="mb-1.5 block text-xs font-medium text-slate-500">Nomor batch / lot</label>
@@ -1803,7 +1806,7 @@ export default function GoodsReceiptPage() {
               <Truck className="w-7 h-7 text-slate-400" />
             </div>
             <div className="text-slate-600 font-semibold">Belum ada penerimaan barang</div>
-            <div className="text-slate-400 text-sm mt-1">Catat barang masuk dari supplier di sini</div>
+            <div className="text-slate-400 text-sm mt-1">{focusedInventory ? "Catat barang masuk di sini" : "Catat barang masuk dari supplier di sini"}</div>
           </div>
         )
       ) : (
@@ -1824,7 +1827,7 @@ export default function GoodsReceiptPage() {
                           <span className="font-semibold text-slate-900">
                           {r.location.name}
                           </span>
-                          {r.supplier && <span className="font-normal text-slate-400">· {r.supplier}</span>}
+                          {!focusedInventory && r.supplier && <span className="font-normal text-slate-400">· {r.supplier}</span>}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
                           {new Date(r.createdAt).toLocaleDateString("id-ID", {
@@ -1852,7 +1855,7 @@ export default function GoodsReceiptPage() {
                           <span className="shrink-0 font-bold text-emerald-600">+{formatQty(item.quantity)}</span>
                           <span className="shrink-0">{item.item.unit}</span>
                         </span>
-                        {(item.batchNumber || item.expiryDate) && (
+                        {!focusedInventory && (item.batchNumber || item.expiryDate) && (
                           <span className="text-[11px] bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full">
                             {item.batchNumber ? `Lot ${item.batchNumber}` : "Lot otomatis"}
                             {item.expiryDate ? ` · exp ${new Date(item.expiryDate).toLocaleDateString("id-ID")}` : ""}

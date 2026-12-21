@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSession, signOut } from "next-auth/react"
@@ -191,6 +192,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     name?: string | null; email?: string | null; role?: string; businessName?: string; orgPlan?: string
   } | undefined
 
+  const focusedInventory = useFocusedInventoryDisplay()
   const role = sessionUser?.role ?? "OWNER"
   const name = sessionUser?.name ?? "Pengguna"
   const businessName = sessionUser?.businessName ?? "Bisnis"
@@ -206,7 +208,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Build nav berdasarkan role + permissions
   const effectivePerms = getEffectivePermissions(role, orgPerms)
   const noDashboardRoles = ["ADMIN_GUDANG", "SUPERVISOR", "KASIR"]
-  const visibleGroups: NavGroup[] = role === "OWNER"
+  const roleGroups: NavGroup[] = role === "OWNER"
     ? ownerNav
     : [
         ...(!noDashboardRoles.includes(role)
@@ -223,6 +225,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         { label: "Tim & Akun",  items: role === "KASIR" ? [] : [{ label: "Pengaturan", href: "/dashboard/settings", icon: Settings }] },
       ].filter((g) => g.items.length > 0)
 
+  const visibleGroups = focusedInventory
+    ? roleGroups.map((group) => ({ ...group, items: group.items.filter((item) => !isHiddenInventoryPage(item.href)) })).filter((group) => group.items.length > 0)
+    : roleGroups
   const allVisible = visibleGroups.flatMap((g) => g.items)
   const currentLabel = allVisible.find((n) => pathname.startsWith(n.href))?.label ?? "Dashboard"
   const currentFeature = featureForDashboardPath(pathname)
@@ -235,8 +240,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     || pathname.startsWith("/dashboard/reports/hpp-stock-variance/")
   const currentPageLoading = sessionStatus === "loading"
     || (role !== "OWNER" && orgPerms === null && (!!currentFeature || ownerOnlyPage))
-  const currentPageDenied = sessionStatus === "authenticated" && role !== "OWNER" && orgPerms !== null
-    && (ownerOnlyPage || supervisorHiddenPage || (!!currentFeature && !effectivePerms[currentFeature]))
+  const currentPageDenied = sessionStatus === "authenticated" && (
+    (focusedInventory && isHiddenInventoryPage(pathname))
+    || (role !== "OWNER" && orgPerms !== null
+      && (ownerOnlyPage || supervisorHiddenPage || (!!currentFeature && !effectivePerms[currentFeature])))
+  )
   const fallbackPath = allVisible.find((item) => item.feature)?.href
     ?? (role === "KASIR" ? "/pos" : "/dashboard/settings")
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { Pagination } from "@/components/ui/pagination"
@@ -253,6 +255,7 @@ function FilterBar({ locationLabel, locationPlaceholder, location, onLocation, l
 }
 
 export default function AuditPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const { data: session, status: sessionStatus } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role
   const isOwner = role === "OWNER"
@@ -305,8 +308,9 @@ export default function AuditPage() {
   const [grLocation,    setGrLocation]    = useState("")
   const [grDownloading, setGrDownloading] = useState(false)
 
-  const visibleTabs = isOwner ? TABS : TABS.filter((item) => item.key !== "shift" && item.key !== "sales")
-  const activeTab = !isOwner && (tab === "shift" || tab === "sales") ? "opname" : tab
+  const visibleTabs = TABS.filter((item) => (isOwner || (item.key !== "shift" && item.key !== "sales"))
+    && (!focusedInventory || item.key !== "transfer"))
+  const activeTab = visibleTabs.some((item) => item.key === tab) ? tab : "opname"
 
   const fetchData = useCallback(async (page = 1) => {
     if (sessionStatus === "loading" || !role) return
@@ -521,7 +525,7 @@ export default function AuditPage() {
           />
           <ExportCard
             title="Detail Barang Masuk"
-            desc="Rincian setiap penerimaan barang dari supplier — lokasi, item, jumlah, dan harga beli"
+            desc={focusedInventory ? "Rincian penerimaan barang — lokasi, item, jumlah, dan harga beli" : "Rincian setiap penerimaan barang dari supplier — lokasi, item, jumlah, dan harga beli"}
             onDownload={exportGoodsReceipt}
             downloading={grDownloading}
             disabled={grDownloading || (totals.barang_masuk ?? 0) === 0}
@@ -703,7 +707,7 @@ export default function AuditPage() {
                       <div className="flex-1 min-w-0">
                         <div className="truncate text-sm font-medium text-slate-800">{gr.location.name}</div>
                         <div className="text-xs text-slate-400 mt-0.5">
-                          {gr.supplier ? `dari ${gr.supplier} · ` : ""}{gr.items.length} item
+                          {!focusedInventory && gr.supplier ? `dari ${gr.supplier} · ` : ""}{gr.items.length} item
                         </div>
                       </div>
                       <div className="shrink-0 whitespace-nowrap text-right text-xs text-slate-400">{fmtDate(gr.createdAt)}</div>

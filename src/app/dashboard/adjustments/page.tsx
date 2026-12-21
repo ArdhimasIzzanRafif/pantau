@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertTriangle, CalendarClock, Camera, ChevronDown, ClipboardMinus, Gift, ImageIcon,
@@ -70,7 +72,9 @@ const dateHeading = (iso: string) => {
 }
 
 export default function AdjustmentsPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const canEdit = useCanEdit("ADJUSTMENTS")
+  const typeOptions = focusedInventory ? TYPE_OPTIONS.filter((option) => option.value !== "EXPIRED") : TYPE_OPTIONS
   const [adjustments, setAdjustments] = useState<Adjustment[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [items, setItems] = useState<Item[]>([])
@@ -140,7 +144,7 @@ export default function AdjustmentsPage() {
 
   useEffect(() => {
     // Item tanpa pelacakan stok tidak punya batch, jadi tidak perlu diminta.
-    if (!locationId || !itemId || !items.find((item) => item.id === itemId)?.isTrackable) {
+    if (focusedInventory || !locationId || !itemId || !items.find((item) => item.id === itemId)?.isTrackable) {
       return
     }
     const controller = new AbortController()
@@ -148,7 +152,7 @@ export default function AdjustmentsPage() {
       .then(async (response) => setBatches(response.ok ? await response.json() : []))
       .catch((fetchError) => { if (fetchError.name !== "AbortError") setBatches([]) })
     return () => controller.abort()
-  }, [locationId, itemId, items])
+  }, [locationId, itemId, items, focusedInventory])
 
   async function uploadEvidence(file: File) {
     setUploading(true)
@@ -225,7 +229,7 @@ export default function AdjustmentsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Waste & Penyesuaian</h1>
-          <p className="mt-1 text-sm text-slate-500">Pantau barang rusak, terbuang, hilang, complimentary, dan kedaluwarsa.</p>
+          <p className="mt-1 text-sm text-slate-500">{focusedInventory ? "Pantau barang rusak, terbuang, hilang, dan complimentary." : "Pantau barang rusak, terbuang, hilang, complimentary, dan kedaluwarsa."}</p>
         </div>
         {!showForm && <button onClick={() => { setShowForm(true); setError("") }} disabled={!canEdit} title={canEdit ? undefined : NO_EDIT_PERMISSION_TITLE} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-200 transition-colors hover:bg-blue-700 sm:self-auto ${DISABLED_ACTION_CLASS} disabled:hover:bg-blue-600`}><Plus className="h-4 w-4" />Catat Kejadian</button>}
       </div>
@@ -252,7 +256,7 @@ export default function AdjustmentsPage() {
               <span className="mb-2 block text-sm font-medium text-slate-700">Jenis kejadian <span className="text-red-500">*</span></span>
               <span className="relative block">
                 <select value={type} onChange={(event) => setType(event.target.value)} className={FORM_SELECT_CLASS}>
-                  {TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
                 <ChevronDown className={FORM_CHEVRON_CLASS} />
               </span>
@@ -284,7 +288,7 @@ export default function AdjustmentsPage() {
                 <span className="pointer-events-none absolute right-4 top-1/2 max-w-12 -translate-y-1/2 truncate text-sm text-slate-500">{selectedItem?.unit ?? "unit"}</span>
               </span>
             </label>
-            {selectedItem?.isTrackable !== false && (
+            {!focusedInventory && selectedItem?.isTrackable !== false && (
               <label className="min-w-0 md:col-span-2">
                 <span className="mb-2 block text-sm font-medium text-slate-700">Batch / lot <span className="font-normal text-slate-400">(opsional)</span></span>
                 <span className="relative block">
@@ -395,7 +399,7 @@ export default function AdjustmentsPage() {
         <div className="mt-4 border-t border-slate-100 pt-4">
           <span className="mb-2 block text-xs font-semibold text-slate-600">Jenis kejadian</span>
           <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1.5 sm:grid-cols-3 lg:grid-cols-6">
-            {[{ value: "", label: "Semua" }, ...TYPE_OPTIONS].map((option) => (
+            {[{ value: "", label: "Semua" }, ...typeOptions].map((option) => (
               <button
                 key={option.value || "all"}
                 type="button"
@@ -463,7 +467,7 @@ export default function AdjustmentsPage() {
                             {adjustment.location.name}
                             {" · "}
                             {new Date(adjustment.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                            {adjustment.batch ? ` · Lot ${adjustment.batch.batchNumber}` : ""}
+                            {!focusedInventory && adjustment.batch ? ` · Lot ${adjustment.batch.batchNumber}` : ""}
                           </div>
 
                           <p className="mt-1.5 text-sm leading-5 text-slate-600">{adjustment.note}</p>

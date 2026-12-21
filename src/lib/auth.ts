@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db"
 import bcrypt from "bcryptjs"
 import { authConfig } from "./auth.config"
 import { effectiveOrganizationStatus } from "./organization-subscription"
+import { isFocusedInventoryAccount } from "./focused-inventory-account"
 
 const IDENTITY_REFRESH_SECONDS = 30
 
@@ -173,6 +174,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       ;(session.user as unknown as Record<string, unknown>).orgPlan = token.orgPlan
       ;(session.user as unknown as Record<string, unknown>).locationIds = token.locationIds
       ;(session.user as unknown as Record<string, unknown>).isSuperAdmin = token.isSuperAdmin
+      ;(session.user as unknown as Record<string, unknown>).focusedInventoryDisplay = isFocusedInventoryAccount(token.email)
       return session
     },
   },

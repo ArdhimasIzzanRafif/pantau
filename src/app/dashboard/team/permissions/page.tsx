@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 import { Loader2, RotateCcw, Save, CheckCircle, Info, Undo2, CircleAlert } from "lucide-react"
 import {
   FEATURES, ROLE_DEFAULTS, ROLE_FEATURES, type FeatureKey, type RoleKey,
@@ -15,6 +16,7 @@ const ROLES: { key: RoleKey; label: string; color: string }[] = [
 ]
 
 export default function PermissionsPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const [draftPerms, setDraftPerms] = useState<OrgPermissions>({})
   const [savedPerms, setSavedPerms] = useState<OrgPermissions>({})
   const [loading, setLoading] = useState(true)
@@ -70,7 +72,19 @@ export default function PermissionsPage() {
 
   function applyDefault(role: RoleKey) {
     setSaved(false)
-    setDraftPerms((prev) => ({ ...prev, [role]: { ...ROLE_DEFAULTS[role] } }))
+    setDraftPerms((prev) => {
+      if (!focusedInventory) return { ...prev, [role]: { ...ROLE_DEFAULTS[role] } }
+
+      // Applying suggested settings only changes features shown for this account.
+      const permissions = { ...prev[role] }
+      for (const key of ROLE_FEATURES[role]) {
+        if (isHiddenInventoryPage(FEATURES[key].href)) continue
+        const access = ROLE_DEFAULTS[role]?.[key]
+        if (access) permissions[key] = access
+        else delete permissions[key]
+      }
+      return { ...prev, [role]: permissions }
+    })
   }
 
   function discardChanges() {
@@ -172,7 +186,8 @@ export default function PermissionsPage() {
 
       {ROLES.map((role) => {
         const rp = draftPerms[role.key] ?? {}
-        const count = ROLE_FEATURES[role.key].filter((feature) => !!rp[feature]).length
+        const visibleFeatures = ROLE_FEATURES[role.key].filter((key) => !focusedInventory || !isHiddenInventoryPage(FEATURES[key].href))
+        const count = visibleFeatures.filter((feature) => !!rp[feature]).length
         return (
           <div key={role.key} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
             {/* Header */}
@@ -194,7 +209,7 @@ export default function PermissionsPage() {
 
             {/* Feature list */}
             <div className="divide-y divide-slate-50">
-              {ROLE_FEATURES[role.key].map((key) => {
+              {visibleFeatures.map((key) => {
                 const feat = FEATURES[key]
                 const enabled = !!rp[key]
                 const isDefault = !!ROLE_DEFAULTS[role.key]?.[key]
@@ -232,7 +247,7 @@ export default function PermissionsPage() {
                         {role.key === "SUPERVISOR" && key === "OPNAME"
                           ? "Hitung stok fisik tanpa melihat stok sistem"
                           : role.key === "SUPERVISOR" && key === "ALERTS"
-                            ? "Stok menipis/habis, barang masuk, status transfer, dan opname sendiri"
+                            ? (focusedInventory ? "Stok menipis/habis, barang masuk, dan opname sendiri" : "Stok menipis/habis, barang masuk, status transfer, dan opname sendiri")
                             : feat.description}
                       </span>
                     </div>
@@ -263,7 +278,7 @@ export default function PermissionsPage() {
         <div className="text-sm text-blue-600">
           <strong>Lihat</strong> — hanya bisa melihat data, tombol simpan/edit dinonaktifkan.<br/>
           <strong>Edit</strong> — bisa melihat dan mengubah data.
-          <br/><strong>Stok per Lokasi</strong> selalu lihat saja; perubahan jumlah stok dicatat melalui transaksi, transfer, atau opname.
+          <br/><strong>Stok per Lokasi</strong> selalu lihat saja; perubahan jumlah stok dicatat melalui {focusedInventory ? "transaksi atau opname" : "transaksi, transfer, atau opname"}.
         </div>
       </div>
     </div>

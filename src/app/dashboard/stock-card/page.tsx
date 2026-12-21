@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
+
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Pagination } from "@/components/ui/pagination"
 import { AppDatePicker } from "@/components/ui/app-date-picker"
@@ -119,12 +121,13 @@ function ExpandableNote({ text, className = "" }: { text: string; className?: st
 }
 
 function MovementNote({ movement, className = "" }: { movement: Movement; className?: string }) {
+  const focusedInventory = useFocusedInventoryDisplay()
   const { text, link } = stockMovementPresentation(movement)
 
   return (
     <div className={className}>
       <ExpandableNote text={text} />
-      {link && (
+      {link && (!focusedInventory || !isHiddenInventoryPage(link.href)) && (
         <Link href={link.href} prefetch={false}
           className="mt-1 inline-flex rounded text-xs font-medium text-blue-600 underline-offset-4 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
           {link.label}
@@ -135,6 +138,7 @@ function MovementNote({ movement, className = "" }: { movement: Movement; classN
 }
 
 function StockCardContent() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const searchParams = useSearchParams()
   const [items, setItems] = useState<Item[]>([])
   const [locations, setLocations] = useState<Location[]>([])
@@ -273,7 +277,7 @@ function StockCardContent() {
             </div>
           )}
 
-          {data.batches.length > 0 && (
+          {!focusedInventory && data.batches.length > 0 && (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-100/60 sm:p-5">
               <div className="mb-3 flex items-center gap-2"><Layers3 className="h-4 w-4 text-amber-600" /><h2 className="font-semibold text-slate-900">Batch aktif</h2><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{data.batches.length}</span></div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -310,7 +314,7 @@ function StockCardContent() {
                     <th className="px-4 py-3 text-left">Waktu</th>
                     <th className="px-4 py-3 text-left">Transaksi</th>
                     {!data.item && <th className="px-4 py-3 text-left">Item</th>}
-                    <th className="px-4 py-3 text-left">Lokasi / Lot</th>
+                    <th className="px-4 py-3 text-left">{focusedInventory ? "Lokasi" : "Lokasi / Lot"}</th>
                     <th className="px-4 py-3 text-left">Oleh</th>
                     <th className="px-4 py-3 text-right">Masuk</th>
                     <th className="px-4 py-3 text-right">Keluar</th>
@@ -328,7 +332,7 @@ function StockCardContent() {
                           <div className="text-slate-400">{[movement.item?.sku, movement.item?.unit].filter(Boolean).join(" · ")}</div>
                         </td>
                       )}
-                      <td className="px-4 py-3 text-xs text-slate-600"><div>{movement.location.name}</div><div className="font-mono text-slate-400">{movement.batch?.batchNumber ?? "tanpa lot"}</div></td>
+                      <td className="px-4 py-3 text-xs text-slate-600"><div>{movement.location.name}</div>{!focusedInventory && <div className="font-mono text-slate-400">{movement.batch?.batchNumber ?? "tanpa lot"}</div>}</td>
                       <td className="px-4 py-3 text-xs">
                         {movement.createdBy ? (
                           <>
@@ -388,7 +392,7 @@ function StockCardContent() {
                         <div className="mt-3 grid grid-cols-1 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 text-xs md:grid-cols-2 md:divide-x md:divide-y-0">
                           <div className="flex min-w-0 items-start gap-3 px-3.5 py-3">
                             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                            <div className="min-w-0"><div className="text-[11px] leading-4 text-slate-400">Lokasi / lot</div><div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="truncate font-semibold leading-4 text-slate-700">{movement.location.name}</span><span className="truncate font-mono text-[10px] leading-4 text-slate-400">{movement.batch?.batchNumber ?? "tanpa lot"}</span></div></div>
+                            <div className="min-w-0"><div className="text-[11px] leading-4 text-slate-400">{focusedInventory ? "Lokasi" : "Lokasi / lot"}</div><div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="truncate font-semibold leading-4 text-slate-700">{movement.location.name}</span>{!focusedInventory && <span className="truncate font-mono text-[10px] leading-4 text-slate-400">{movement.batch?.batchNumber ?? "tanpa lot"}</span>}</div></div>
                           </div>
                           <div className="flex min-w-0 items-start gap-3 px-3.5 py-3">
                             <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />

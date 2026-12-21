@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from "next-auth"
 import { effectiveOrganizationStatus } from "./organization-subscription"
+import { isFocusedInventoryAccount } from "./focused-inventory-account"
 
 export const authConfig: NextAuthConfig = {
   session: { strategy: "jwt" },
@@ -40,6 +41,7 @@ export const authConfig: NextAuthConfig = {
         ;(session.user as unknown as Record<string, unknown>).orgPlan = token.orgPlan
         ;(session.user as unknown as Record<string, unknown>).locationIds = token.locationIds
         ;(session.user as unknown as Record<string, unknown>).isSuperAdmin = token.isSuperAdmin
+        ;(session.user as unknown as Record<string, unknown>).focusedInventoryDisplay = isFocusedInventoryAccount(token.email)
       }
       return session
     },

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
+import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 import { useNotificationRefresh } from "@/lib/use-notification-refresh"
 import { Pagination } from "@/components/ui/pagination"
 import { publishAlertCount } from "@/lib/alert-count-sync"
@@ -96,6 +97,7 @@ function relativeTime(value: string) {
 }
 
 export default function AlertsPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [loading, setLoading] = useState(true)
   const [showResolved, setShowResolved] = useState(false)
@@ -188,6 +190,7 @@ export default function AlertsPage() {
     { id: "transfer", label: "Transfer", count: alerts.filter(isTransfer).length },
     { id: "other", label: "Lainnya", count: alerts.filter(alert => alert.type !== "LOW_STOCK" && !isTransfer(alert)).length },
   ]
+  const visibleCategories = focusedInventory ? categories.filter((item) => item.id !== "transfer") : categories
   const filteredAlerts = alerts.filter(alert => category === "all"
     || (category === "stock" ? alert.type === "LOW_STOCK"
       : category === "transfer" ? isTransfer(alert) : alert.type !== "LOW_STOCK" && !isTransfer(alert)))
@@ -244,7 +247,7 @@ export default function AlertsPage() {
       )}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Jenis notifikasi">
-        {categories.map(item => (
+        {visibleCategories.map(item => (
           <button key={item.id} type="button" aria-pressed={category === item.id}
             onClick={() => { setCategory(item.id); setPage(1) }}
             className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${category === item.id ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50"}`}>
@@ -323,7 +326,7 @@ export default function AlertsPage() {
                       <p role="status" className={`mt-1 text-xs font-medium ${resendMessage.ok ? "text-emerald-600" : "text-red-600"}`}>{resendMessage.text}</p>
                     )}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    {!showResolved && alert.canRequestOutlet && alert.fulfillmentWarehouseId && alert.itemId && alert.locationId && ["OWNER", "SUPERVISOR", "ADMIN_GUDANG"].includes(role ?? "") && (
+                    {!focusedInventory && !showResolved && alert.canRequestOutlet && alert.fulfillmentWarehouseId && alert.itemId && alert.locationId && ["OWNER", "SUPERVISOR", "ADMIN_GUDANG"].includes(role ?? "") && (
                       <Link
                         href={role === "OWNER" || role === "ADMIN_GUDANG"
                           ? `/dashboard/transfer?lowStock=${alert.id}`
@@ -341,7 +344,7 @@ export default function AlertsPage() {
                         {resending === alert.id ? "Mengirim…" : alert.waStatus ? "Kirim ulang WA" : "Kirim WA"}
                       </button>
                     )}
-                    {rincian && (
+                    {rincian && (!focusedInventory || !isHiddenInventoryPage(rincian.href)) && (
                       <Link
                         href={`${rincian.href}/${alert.referenceId}`}
                         className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg pr-2 text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700"

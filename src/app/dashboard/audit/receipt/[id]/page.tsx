@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+
 import { formatNumber } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
@@ -36,6 +38,7 @@ function fmtDate(s: string) {
 }
 
 export default function ReceiptDetailPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const { id } = useParams<{ id: string }>()
   const router  = useRouter()
   const searchParams = useSearchParams()
@@ -99,7 +102,7 @@ export default function ReceiptDetailPage() {
 
       {/* Info */}
       <InfoCard icon={<Truck className="w-4 h-4 text-slate-400" />} title="Info Penerimaan">
-        <InfoRow label="Supplier" value={data.supplier || <span className="font-normal text-slate-400">—</span>} />
+        {!focusedInventory && <InfoRow label="Supplier" value={data.supplier || <span className="font-normal text-slate-400">—</span>} />}
         {data.receiptNumber && <InfoRow label="No. Surat Jalan" value={data.receiptNumber} />}
         {data.notes && <InfoNote label="Catatan">{data.notes}</InfoNote>}
       </InfoCard>
@@ -149,7 +152,7 @@ export default function ReceiptDetailPage() {
                     {" · "} Subtotal {formatRp(Number(i.lineTotal ?? Number(i.purchaseQuantity) * Number(i.purchaseUnitCost)))}
                   </div>
                 )}
-                {(i.batchNumber || i.expiryDate) && (
+                {!focusedInventory && (i.batchNumber || i.expiryDate) && (
                   <div className="text-xs text-amber-600 mt-1">
                     {i.batchNumber ? `Lot ${i.batchNumber}` : "Lot otomatis"}
                     {i.expiryDate ? ` · kedaluwarsa ${new Date(i.expiryDate).toLocaleDateString("id-ID")}` : ""}

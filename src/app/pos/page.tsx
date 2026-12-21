@@ -1,5 +1,7 @@
 "use client"
 
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { STOCK_ADJUSTMENT_NOTE_MAX_LENGTH } from "@/lib/stock-adjustment-validation"
@@ -265,6 +267,7 @@ function ProductGridSkeleton() {
 }
 
 export default function POSPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const { data: session } = useSession()
   const orgPermissions = useOrgPermissions()
   const sessionUser = session?.user as {
@@ -1357,7 +1360,7 @@ export default function POSPage() {
               <div>
                 <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Jenis kejadian</label>
                 <div className="grid grid-cols-3 gap-2">
-                  {WASTE_TYPES.map((option) => (
+                  {WASTE_TYPES.filter((option) => !focusedInventory || option.value !== "EXPIRED").map((option) => (
                     <button
                       key={option.value}
                       type="button"

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useSession, signOut } from "next-auth/react"
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { Building2, Save, Loader2, CheckCircle, Lock, QrCode, Upload, Trash2, X, Download, Eye, FileText, Wifi, Camera, ChevronDown, Plus, Power, UserRound } from "lucide-react"
 import QRCode from "qrcode"
 import { useConfirm } from "@/components/ui/use-confirm"
@@ -26,6 +27,7 @@ function menuUrl(token: string, tableToken?: string) {
 }
 
 export default function SettingsPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
   const { ask, dialog } = useConfirm()
   const { data: session } = useSession()
   const [saving, setSaving] = useState(false)
@@ -755,7 +757,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {isOwner && <WhatsAppIntegrationSettings />}
+      {isOwner && !focusedInventory && <WhatsAppIntegrationSettings />}
 
       {/* QR Modal */}
       {qrModal && (

@@ -7,6 +7,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { getDashboardChartRange, getCustomDashboardChartRange, type ChartDateRange } from "@/lib/dashboard-chart-range"
 import { ChartDateFilter } from "./chart-date-filter"
 import {
@@ -90,6 +91,7 @@ function ChartTip({ active, payload, label }: any) {
 
 export default function OwnerDashboard() {
   const { data: session } = useSession()
+  const focusedInventory = useFocusedInventoryDisplay()
   const sessionUser = session?.user as { name?: string | null; businessName?: string } | undefined
   const businessName = sessionUser?.businessName ?? "Bisnis Anda"
 
@@ -122,16 +124,16 @@ export default function OwnerDashboard() {
       const reportParams = new URLSearchParams({ from: `${jakartaToday.slice(0, 7)}-01`, to: jakartaToday })
       const [statsRes, alertsRes, hppRes] = await Promise.all([
         fetch("/api/dashboard/stats"),
-        fetch("/api/alerts?resolved=false"),
+        focusedInventory ? null : fetch("/api/alerts?resolved=false"),
         fetch(`/api/reports/hpp-stock-variance?${reportParams}`, { cache: "no-store" }),
       ])
       if (statsRes.ok) setStats(await statsRes.json())
-      if (alertsRes.ok) setAlerts((await alertsRes.json()).slice(0, 4))
+      if (alertsRes?.ok) setAlerts((await alertsRes.json()).slice(0, 4))
       if (hppRes.ok) setHppSummary((await hppRes.json()).summary)
       setLoading(false)
     }
     load()
-  }, [])
+  }, [focusedInventory])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -329,14 +331,14 @@ export default function OwnerDashboard() {
 
         {/* Sidebar */}
         <div className="flex flex-col gap-4">
-          {/* 2×2 mini stat cards */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Mini stat cards */}
+          <div className={`grid gap-3 ${focusedInventory ? "grid-cols-1 min-[360px]:grid-cols-3" : "grid-cols-2"}`}>
             {stats && [
               { label: "Outlet",     value: String(stats.activeLocations), icon: Store,         bg: "bg-blue-50",    iconBg: "bg-blue-600",    color: "text-blue-700"    },
               { label: "Peringatan", value: String(stats.openAlertsCount),  icon: AlertTriangle, bg: "bg-orange-50",  iconBg: "bg-orange-500",  color: "text-orange-700"  },
               { label: "Opname",     value: String(stats.opnamesCount),     icon: ClipboardCheck,bg: "bg-emerald-50", iconBg: "bg-emerald-500", color: "text-emerald-700" },
               { label: "Est. Rugi",  value: stats.estimatedLoss > 0 ? formatRpShort(stats.estimatedLoss) : "—", icon: TrendingDown, bg: "bg-red-50", iconBg: "bg-red-500", color: "text-red-700" },
-            ].map((s) => {
+            ].filter((stat) => !focusedInventory || stat.icon !== AlertTriangle).map((s) => {
               const Icon = s.icon
               return (
                 <div key={s.label} className={`${s.bg} rounded-2xl p-4 border border-slate-100`}>
@@ -350,45 +352,46 @@ export default function OwnerDashboard() {
             })}
           </div>
 
-          {/* Mini alerts */}
-          <div className="bg-white rounded-2xl border border-slate-200 flex-1 overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Bell className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs font-semibold text-slate-700">Peringatan Aktif</span>
-                {alerts.length > 0 && (
-                  <span className="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-bold leading-none">{alerts.length}</span>
-                )}
+          {!focusedInventory && (
+            <div className="bg-white rounded-2xl border border-slate-200 flex-1 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-xs font-semibold text-slate-700">Peringatan Aktif</span>
+                  {alerts.length > 0 && (
+                    <span className="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-bold leading-none">{alerts.length}</span>
+                  )}
+                </div>
+                <Link href="/dashboard/alerts" className="flex items-center gap-0.5 text-xs text-blue-600 hover:text-blue-700 font-medium">
+                  Semua <ChevronRight className="w-3 h-3" />
+                </Link>
               </div>
-              <Link href="/dashboard/alerts" className="flex items-center gap-0.5 text-xs text-blue-600 hover:text-blue-700 font-medium">
-                Semua <ChevronRight className="w-3 h-3" />
-              </Link>
-            </div>
-            {alerts.length === 0 ? (
-              <div className="px-4 py-8 text-center">
-                <div className="text-sm text-slate-400">Semua kondisi aman</div>
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-50">
-                {alerts.map((a) => (
-                  <div key={a.id} className="px-4 py-3 flex gap-2.5 items-start">
-                    <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${
-                      a.severity === "INFO" ? "bg-blue-500" : "bg-red-500"
-                    }`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-medium text-slate-800 leading-snug">{a.title}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{a.message}</div>
+              {alerts.length === 0 ? (
+                <div className="px-4 py-8 text-center">
+                  <div className="text-sm text-slate-400">Semua kondisi aman</div>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-50">
+                  {alerts.map((a) => (
+                    <div key={a.id} className="px-4 py-3 flex gap-2.5 items-start">
+                      <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${
+                        a.severity === "INFO" ? "bg-blue-500" : "bg-red-500"
+                      }`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-medium text-slate-800 leading-snug">{a.title}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{a.message}</div>
+                      </div>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 leading-none ${
+                        a.severity === "INFO" ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"
+                      }`}>
+                        {a.severity === "INFO" ? "Info" : "Kritis"}
+                      </span>
                     </div>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 leading-none ${
-                      a.severity === "INFO" ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"
-                    }`}>
-                      {a.severity === "INFO" ? "Info" : "Kritis"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

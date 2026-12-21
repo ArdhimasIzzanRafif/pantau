@@ -247,7 +247,7 @@ export default function PermissionsPage() {
                         {role.key === "SUPERVISOR" && key === "OPNAME"
                           ? "Hitung stok fisik tanpa melihat stok sistem"
                           : role.key === "SUPERVISOR" && key === "ALERTS"
-                            ? (focusedInventory ? "Stok menipis/habis, barang masuk, dan opname sendiri" : "Stok menipis/habis, barang masuk, status transfer, dan opname sendiri")
+                            ? "Stok menipis/habis, barang masuk, status transfer, dan opname sendiri"
                             : feat.description}
                       </span>
                     </div>

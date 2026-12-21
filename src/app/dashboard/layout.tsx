@@ -83,6 +83,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname()
   const router = useRouter()
   const { data: session, status: sessionStatus } = useSession()
+  const focusedInventory = useFocusedInventoryDisplay()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [alertCount, setAlertCount] = useState(0)
@@ -93,7 +94,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const countRequest = useRef({ sequence: 0 })
 
   const refreshAlertCount = useCallback(async () => {
-    if (!organizationId) return
+    if (!organizationId || focusedInventory) return
     const tracker = countRequest.current
     const request = ++tracker.sequence
     try {
@@ -104,7 +105,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     } catch {
       // Gangguan jaringan tidak boleh membuat badge mendadak menjadi nol.
     }
-  }, [organizationId])
+  }, [organizationId, focusedInventory])
 
   const refreshActionCounts = () => {
     fetch("/api/dashboard/action-counts", { cache: "no-store" })
@@ -192,7 +193,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     name?: string | null; email?: string | null; role?: string; businessName?: string; orgPlan?: string
   } | undefined
 
-  const focusedInventory = useFocusedInventoryDisplay()
   const role = sessionUser?.role ?? "OWNER"
   const name = sessionUser?.name ?? "Pengguna"
   const businessName = sessionUser?.businessName ?? "Bisnis"
@@ -455,7 +455,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="flex items-center gap-2">
-            {!isStarterPlan && (role === "OWNER" || !!effectivePerms.ALERTS) && (
+            {!focusedInventory && !isStarterPlan && (role === "OWNER" || !!effectivePerms.ALERTS) && (
               <Link
                 href="/dashboard/alerts"
                 className="p-2 rounded-xl hover:bg-slate-100 transition-colors relative"

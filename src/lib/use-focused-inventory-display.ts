@@ -10,6 +10,7 @@ export function useFocusedInventoryDisplay() {
 const hiddenPaths = [
   "/dashboard/suppliers",
   "/dashboard/transfer",
+  "/dashboard/alerts",
   "/dashboard/audit/transfer",
   "/dashboard/audit/purchase",
 ]

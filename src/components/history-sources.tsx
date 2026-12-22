@@ -128,7 +128,7 @@ export function PeriodSources({ section, onFilter }: { section?: Area; onFilter?
       <summary className="cursor-pointer font-medium">{sales.length} struk · Rp{number(d.revenue)} · {d.shifts.length} shift · Lihat sumber</summary>
       <div className="mt-2 space-y-2">
         <p>{sales.filter(s=>s.via==="Impor langsung").length} struk diimpor langsung dan {sales.filter(s=>s.via==="API POS").length} melalui API POS. Jam penjualan mengikuti Excel. Akun Pantau dan shift ditautkan belakangan. Nama kasir sumber mengikuti setiap struk Excel.</p>
-        <p>HPP Rp{number(d.cost)} termasuk {sales.filter(s=>s.estimated).length} struk dengan estimasi. Ada {d.postPeriodLogs} log teknis setelah periode saat pemeriksaan. Jumlah ini dihitung sebelum sumber riwayat ditautkan. Waktu pencatatan teknis tetap terpisah dari tanggal operasional.</p>
+        <p>HPP Rp{number(d.cost)} termasuk {sales.filter(s=>s.estimated).length} struk dengan estimasi. Log teknis setelah 12 Desember pada akun salinan: {d.postPeriodLogs}.</p>
       </div>
     </details>}
     {(section ? [section] : Object.keys(parts) as Area[]).map(k => <details className="mt-1" key={k}>

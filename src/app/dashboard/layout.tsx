@@ -1,5 +1,7 @@
 "use client"
 
+import { HistoryProvider } from "@/components/history-sources"
+
 import Link from "next/link"
 import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 import { usePathname, useRouter } from "next/navigation"
@@ -190,7 +192,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [session])
 
   const sessionUser = session?.user as {
-    name?: string | null; email?: string | null; role?: string; businessName?: string; orgPlan?: string
+    id?: string; name?: string | null; email?: string | null; role?: string; businessName?: string; orgPlan?: string
   } | undefined
 
   const role = sessionUser?.role ?? "OWNER"
@@ -487,6 +489,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="flex min-h-40 items-center justify-center text-sm text-slate-500">
               {currentPageDenied ? "Akses fitur berubah. Mengalihkan halaman..." : "Memeriksa akses fitur..."}
             </div>
+          ) : role === "OWNER" && organizationId && sessionUser?.id && /^\/dashboard\/(audit|stok|alerts|suppliers|goods-receipt|transfer)(\/|$)/.test(pathname) ? (
+            <HistoryProvider key={organizationId + "/" + sessionUser.id} organizationId={organizationId} userId={sessionUser.id}>
+              {children}
+            </HistoryProvider>
           ) : children}
         </main>
       </div>

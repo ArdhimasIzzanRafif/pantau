@@ -1,5 +1,7 @@
 "use client"
 
+import { PeriodSources } from "@/components/history-sources"
+
 import { formatNumber } from "@/lib/utils"
 import { useState, useEffect } from "react"
 import { ListPagination } from "@/components/ui/list-pagination"
@@ -206,6 +208,7 @@ export default function StokPage() {
         </div>
       </div>
 
+      <PeriodSources section="stock" />
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />

@@ -1,3 +1,4 @@
+import { attachReceiptSources } from "@/lib/history-sources"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
       "Jumlah Produk", "Harga Per Produk", "Harga Modifier per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi",
       "Total Transaksi", "Status", "Metode Pembayaran", "No. Referensi",
     ] : ["Nama Produk", "Jumlah Terjual (Unit)", "Subtotal Produk"]
+    if (transaction) await attachReceiptSources(user, orders, rows, headers)
     const buffer = await createStyledExcelReport({
       title: transaction ? "Riwayat Penjualan (total transaksi diulang pada setiap produk)" : "Penjualan per Produk (sebelum diskon transaksi dan pajak)",
       sheetName: transaction ? "Riwayat Penjualan" : "Penjualan per Produk",

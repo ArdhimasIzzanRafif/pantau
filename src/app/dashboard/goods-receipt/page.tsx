@@ -1,5 +1,7 @@
 "use client"
 
+import { PeriodSources } from "@/components/history-sources"
+
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 
 import { formatNumber } from "@/lib/utils"
@@ -1728,6 +1730,7 @@ export default function GoodsReceiptPage() {
       <section ref={listRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 bg-slate-50 px-4 py-4 sm:px-5">
           <h2 className="font-semibold text-slate-900">Riwayat Barang Masuk</h2>
+          <PeriodSources section="purchases" />
           <p className="mt-1 text-sm text-slate-600">Penerimaan barang yang sudah dikonfirmasi dan menambah stok.</p>
         </div>
 

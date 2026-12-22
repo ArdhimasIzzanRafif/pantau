@@ -1,5 +1,7 @@
 "use client"
 
+import { ReceiptSource, ShiftSource } from "@/components/history-sources"
+
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { InfoRow, InfoNote } from "@/components/ui/info-card"
@@ -126,6 +128,7 @@ export default function ShiftDetailPage() {
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-bold text-slate-900">{shift.shiftNumber}</h1>
+            <ShiftSource id={shift.id} />
             <p className="truncate text-sm text-slate-400">{shift.location.name}</p>
           </div>
         </div>
@@ -229,6 +232,7 @@ export default function ShiftDetailPage() {
                           {o.orderNumber}
                         </span>
                         <span className="text-xs text-slate-400">{ORDER_TYPE_LABELS[o.orderType] ?? o.orderType}</span>
+                        <ReceiptSource id={o.id} />
                         {isVoid && (
                           <span className="text-xs bg-red-100 text-red-600 font-medium px-1.5 py-0.5 rounded-full">Void</span>
                         )}

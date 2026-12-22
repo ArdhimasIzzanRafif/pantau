@@ -1,5 +1,7 @@
 "use client"
 
+import { PeriodSources, AlertSourceInfo } from "@/components/history-sources"
+
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
@@ -228,6 +230,7 @@ export default function AlertsPage() {
           {showResolved ? "Aktif" : "Selesai"}
         </button>
       </div>
+      <PeriodSources section="alerts" />
 
       {!showResolved && (
         <div className="hidden grid-cols-3 gap-4 sm:grid">
@@ -321,6 +324,7 @@ export default function AlertsPage() {
                       </span>
                     </div>
                     <p className="mt-2 break-words text-sm leading-relaxed text-slate-500">{alert.message}</p>
+                    <AlertSourceInfo id={alert.id} />
                     {alert.type === "LOW_STOCK" && !showResolved && <StatusWa status={alert.waStatus} />}
                     {resendMessage?.id === alert.id && (
                       <p role="status" className={`mt-1 text-xs font-medium ${resendMessage.ok ? "text-emerald-600" : "text-red-600"}`}>{resendMessage.text}</p>

@@ -1,5 +1,7 @@
 "use client"
 
+import { PurchaseSourceInfo } from "@/components/history-sources"
+
 import { useCallback, useEffect, useState } from "react"
 import { FileText, ImageIcon, Loader2, Upload, X } from "lucide-react"
 import { AppPortal } from "@/components/ui/app-portal"
@@ -66,6 +68,7 @@ export function RincianPesanan({ orderId, onClose }: { orderId: string; onClose:
         {!data && !error && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat…</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {data && <>
+          <PurchaseSourceInfo id={data.id} />
           <section>
             <h3 className="text-sm font-semibold text-slate-800">Bahan</h3>
             <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100">

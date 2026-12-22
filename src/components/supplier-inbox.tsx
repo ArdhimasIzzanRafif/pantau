@@ -1,5 +1,7 @@
 "use client"
 
+import { PurchaseSourceInfo } from "@/components/history-sources"
+
 import { formatNumber } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Inbox, Paperclip } from "lucide-react"
@@ -127,6 +129,7 @@ function KartuPesan({ pesan, data, canManage, onSelesai }: { pesan: Pesan; data:
         {tinjau ? "Perlu ditinjau" : pesan.processingStatus === "MATCHED" ? "Diproses" : "Selesai"}
       </span>
     </div>
+    {order && <PurchaseSourceInfo id={order.id} />}
     <p className="whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-slate-50 px-3 py-2 text-sm text-slate-800">{pesan.message}</p>
     {pesan.attachmentUrl && <a href={pesan.attachmentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600"><Paperclip className="h-3.5 w-3.5" /> Buka lampiran</a>}
     {(u?.alasan || pesan.processingNote) && <p className="text-xs text-slate-600">{u?.alasan ?? pesan.processingNote}</p>}

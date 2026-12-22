@@ -1,5 +1,7 @@
 "use client"
 
+import { PeriodSources } from "@/components/history-sources"
+
 import { formatNumber } from "@/lib/utils"
 import { useState, useEffect, useCallback, useRef } from "react"
 import Link from "next/link"
@@ -824,6 +826,7 @@ function TransferPageContent({ initialLowStockLinkState }: { initialLowStockLink
         )}
       </div>
 
+      {!showNew && <PeriodSources section="transfers" />}
       {error && !showNew && <FormAlert message={error} onClose={() => setError("")} />}
       {showNew && (
         <div role="region" aria-label="Transfer Baru" className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">

@@ -1,3 +1,4 @@
+import { attachReceiptSources } from "@/lib/history-sources"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse } from "@/lib/api-helpers"
@@ -62,7 +63,8 @@ export async function GET(req: NextRequest) {
   // ── Detail Transaksi ─────────────────────────────────────────────────────────
   if (type === "transaction") {
     const rows = shifts.flatMap(shift => shiftTransactionRows(shift.orders, shift.cashier.name ?? shift.cashier.email))
-    const headers = shiftTransactionHeaders
+    const headers = [...shiftTransactionHeaders]
+    await attachReceiptSources(user, shifts.flatMap(s => s.orders), rows, headers)
     const buf = await createStyledExcelReport({
       title: "Riwayat Penjualan",
       sheetName: "Riwayat Penjualan",

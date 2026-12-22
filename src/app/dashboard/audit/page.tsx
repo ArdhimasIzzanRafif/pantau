@@ -1,5 +1,7 @@
 "use client"
 
+import { PeriodSources, ReceiptSource, ShiftSource } from "@/components/history-sources"
+
 import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
 
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
@@ -476,6 +478,14 @@ export default function AuditPage() {
         </p>
       </div>
 
+      {isOwner && <PeriodSources onFilter={(from, to) => {
+        setSalesFrom(from); setSalesTo(to); setSalesPage(1)
+        setShiftFrom(from); setShiftTo(to); setShiftPage(1)
+        setTrFrom(from); setTrTo(to); setTrPage(1)
+        setOpFrom(from); setOpTo(to); setOpPage(1)
+        setGrFrom(from); setGrTo(to); setGrPage(1)
+      }} />}
+
       <div className={`grid grid-cols-2 gap-1.5 ${isOwner ? "sm:grid-cols-5" : "sm:grid-cols-3"}`}>
         {visibleTabs.map((t) => {
           const Icon = t.icon
@@ -497,7 +507,7 @@ export default function AuditPage() {
       {/* Transfer filter */}
       {activeTab === "transfer" && (
         <FilterBar
-          key="transfer"
+          key={"tr-" + trFrom + "-" + trTo}
           locationLabel="Lokasi" locationPlaceholder="Semua Lokasi"
           location={trLocation} onLocation={setTrLocation} locations={exportLocations}
           from={trFrom} onFrom={setTrFrom} to={trTo} onTo={setTrTo}
@@ -509,7 +519,7 @@ export default function AuditPage() {
       {/* Opname filter */}
       {activeTab === "opname" && (
         <FilterBar
-          key="opname"
+          key={"op-" + opFrom + "-" + opTo}
           locationLabel="Lokasi" locationPlaceholder="Semua Lokasi"
           location={opLocation} onLocation={setOpLocation} locations={exportLocations}
           from={opFrom} onFrom={setOpFrom} to={opTo} onTo={setOpTo}
@@ -522,7 +532,7 @@ export default function AuditPage() {
       {activeTab === "barang_masuk" && (
         <>
           <FilterBar
-            key="barang-masuk"
+            key={"gr-" + grFrom + "-" + grTo}
             locationLabel="Lokasi" locationPlaceholder="Semua Lokasi"
             location={grLocation} onLocation={setGrLocation} locations={exportLocations}
             from={grFrom} onFrom={setGrFrom} to={grTo} onTo={setGrTo}
@@ -543,7 +553,7 @@ export default function AuditPage() {
       {activeTab === "sales" && (
         <>
           <FilterBar
-            key={focusedInventory ? "sales-focused" : "sales"}
+            key={(focusedInventory ? "sales-focused-" : "sales-") + salesFrom + "-" + salesTo}
             locationLabel="Outlet" locationPlaceholder="Semua Outlet"
             location={salesLocation} onLocation={setSalesLocation} locations={exportLocations}
             from={salesFrom} onFrom={setSalesFrom} to={salesTo} onTo={setSalesTo}
@@ -566,7 +576,7 @@ export default function AuditPage() {
       )}
       {activeTab === "shift" && (
           <FilterBar
-            key={activeTab}
+            key={"shift-" + shiftFrom + "-" + shiftTo}
             locationLabel="Outlet" locationPlaceholder="Semua Outlet"
             location={shiftLocation} onLocation={setShiftLocation} locations={exportLocations}
             from={shiftFrom} onFrom={setShiftFrom} to={shiftTo} onTo={setShiftTo}
@@ -598,6 +608,7 @@ export default function AuditPage() {
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold text-slate-800">{sale.orderNumber}</div>
                           <div className="mt-0.5 truncate text-xs text-slate-400">{sale.location.name} · {sale.cashierName}</div>
+                          <ReceiptSource id={sale.id} />
                         </div>
                         <div className="shrink-0 text-right">
                           <div className="whitespace-nowrap text-sm font-semibold text-slate-800">{formatRp(Number(sale.total))}</div>
@@ -631,6 +642,7 @@ export default function AuditPage() {
                       <div className="flex-1 min-w-0">
                         <div className="truncate text-sm font-semibold text-slate-800">{shift.shiftNumber}</div>
                         <div className="mt-0.5 truncate text-xs text-slate-400">{shift.location.name} · {shift.cashier.name ?? "—"}</div>
+                        <ShiftSource id={shift.id} />
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="whitespace-nowrap text-sm font-semibold text-slate-800">{formatRp(Number(shift.totalSales))}</div>

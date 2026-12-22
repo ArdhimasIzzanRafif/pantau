@@ -1,5 +1,7 @@
 "use client"
 
+import { PurchaseSourceInfo } from "@/components/history-sources"
+
 import { formatNumber } from "@/lib/utils"
 import { useState } from "react"
 import Link from "next/link"
@@ -245,6 +247,7 @@ export function PesananSupplierCard({ order, actions, aksiSekunder, onTerima, on
           <p className="mt-0.5 text-sm text-slate-800">“{balasanTerakhir.supplierLastMessage}”</p>
         </div>
       )}
+      <PurchaseSourceInfo id={order.id} />
       {order.notes && <p className="text-xs italic text-slate-500">Catatan: {order.notes}</p>}
 
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500">

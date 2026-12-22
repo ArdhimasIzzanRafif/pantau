@@ -1,3 +1,4 @@
+import { attachReceiptSources } from "@/lib/history-sources"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, err } from "@/lib/api-helpers"
@@ -38,7 +39,8 @@ export async function GET(
   if (!shift) return err("Shift tidak ditemukan", 404)
 
   const rows = shiftTransactionRows(shift.orders, shift.cashier.name ?? shift.cashier.email)
-  const headers = shiftTransactionHeaders
+  const headers = [...shiftTransactionHeaders]
+  await attachReceiptSources(user, shift.orders, rows, headers)
   const buf = await createStyledExcelReport({
     title: `Riwayat Penjualan ${shift.shiftNumber}`,
     sheetName: "Riwayat Penjualan",

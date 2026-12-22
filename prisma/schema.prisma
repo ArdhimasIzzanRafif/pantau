@@ -124,6 +124,7 @@ model OrganizationUser {
   organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   assignedLocations UserLocation[]
+  reconstruction HistoryReconstruction?
 
   @@unique([organizationId, userId])
   @@index([organizationId])
@@ -1471,4 +1472,12 @@ model PurchaseOrderDocument {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
 
   @@index([purchaseOrderId])
+}
+
+/// Owner-only evidence associated with imported history. Does not post transactions.
+model HistoryReconstruction {
+  membershipId String           @id
+  payload      Json
+  createdAt    DateTime         @default(now())
+  membership   OrganizationUser @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 }

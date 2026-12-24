@@ -22,12 +22,11 @@ type Batch = { id: string; batchNumber: string; quantity: number | string; expir
 type Adjustment = {
   id: string
   type: string
-  quantity: number | string
   totalCost: number | string | null
   note: string
   evidenceUrl: string | null
   createdAt: string
-  item: { name: string; unit: string; isTrackable: boolean; isMenuItem: boolean }
+  item: { name: string; isTrackable: boolean; isMenuItem: boolean }
   location: Location
   batch: { batchNumber: string; expiryDate: string | null } | null
   createdBy: { name: string | null; email: string; role: string | null } | null
@@ -397,15 +396,15 @@ export default function AdjustmentsPage() {
         </div>
 
         <div className="mt-4 border-t border-slate-100 pt-4">
-          <span className="mb-2 block text-xs font-semibold text-slate-600">Jenis kejadian</span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1.5 sm:grid-cols-3 lg:grid-cols-6">
+          <span id="adjustment-type-filter" className="mb-2 block text-xs font-semibold text-slate-600">Jenis kejadian</span>
+          <div role="group" aria-labelledby="adjustment-type-filter" className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1.5">
             {[{ value: "", label: "Semua" }, ...typeOptions].map((option) => (
               <button
                 key={option.value || "all"}
                 type="button"
                 onClick={() => setFilterType(option.value)}
                 aria-pressed={filterType === option.value}
-                className={`min-h-9 min-w-0 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm ${
+                className={`min-h-10 flex-[1_0_7.5rem] rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:text-sm ${
                   filterType === option.value
                     ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/70"
                     : "text-slate-500 hover:bg-white/60 hover:text-slate-900"
@@ -432,88 +431,73 @@ export default function AdjustmentsPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {groupedByDay.map((group) => {
-            const dayLoss = group.rows.reduce((sum, row) => sum + Number(row.totalCost ?? 0), 0)
-            return (
-              <div key={group.heading} className="space-y-3">
-                <div className="flex items-center gap-3 px-1">
-                  <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{group.heading}</h2>
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-400">
-                    {group.rows.length} kejadian{dayLoss > 0 ? ` · ${rupiah(dayLoss)}` : ""}
-                  </span>
-                </div>
+          {groupedByDay.map((group) => (
+            <div key={group.heading} className="space-y-3">
+              <div className="flex items-center gap-3 px-1">
+                <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{group.heading}</h2>
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-xs text-slate-400">{group.rows.length} kejadian</span>
+              </div>
 
-                {group.rows.map((adjustment) => {
-                  const meta = typeMeta(adjustment.type)
-                  const TypeIcon = meta.icon
-                  return (
-                    <article key={adjustment.id} className="flex overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-100/60 transition hover:border-slate-300 hover:shadow-md">
-                      <div className={`w-1 shrink-0 ${meta.bar}`} />
-                      <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_minmax(7.5rem,auto)] sm:gap-4 sm:px-5 sm:py-4">
-                        <div className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${meta.accent}`}>
-                          <TypeIcon className="h-5 w-5" />
+              {group.rows.map((adjustment) => {
+                const meta = typeMeta(adjustment.type)
+                const TypeIcon = meta.icon
+                return (
+                  <article key={adjustment.id} className="flex overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-100/60 transition hover:border-slate-300 hover:shadow-md">
+                    <div className={`w-1 shrink-0 ${meta.bar}`} />
+                    <div className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+                      <div className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${meta.accent}`}>
+                        <TypeIcon className="h-5 w-5" />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-semibold text-slate-900">{adjustment.item.name}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.chip}`}>{label(adjustment.type)}</span>
+                          {adjustment.item.isMenuItem && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Menu</span>}
+                          {!adjustment.item.isTrackable && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">Stok tidak dilacak</span>}
                         </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="font-semibold text-slate-900">{adjustment.item.name}</span>
-                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.chip}`}>{label(adjustment.type)}</span>
-                            {adjustment.item.isMenuItem && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Menu</span>}
-                            {!adjustment.item.isTrackable && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">Stok tidak dilacak</span>}
-                          </div>
-
-                          <div className="mt-1 text-xs text-slate-500">
-                            {adjustment.location.name}
-                            {" · "}
-                            {new Date(adjustment.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                            {!focusedInventory && adjustment.batch ? ` · Lot ${adjustment.batch.batchNumber}` : ""}
-                          </div>
-
-                          <p className="mt-1.5 text-sm leading-5 text-slate-600">{adjustment.note}</p>
-
-                          <div className="mt-2.5 inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500">
-                            <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            Dicatat oleh
-                            <strong className="font-semibold text-slate-700">
-                              {adjustment.createdBy ? adjustment.createdBy.name || adjustment.createdBy.email.split("@")[0] : "Sistem"}
-                            </strong>
-                            {adjustment.createdBy?.role && <span className="text-slate-400">· {getRoleName(adjustment.createdBy.role)}</span>}
-                          </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {adjustment.location.name}
+                          {" · "}
+                          {new Date(adjustment.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                          {!focusedInventory && adjustment.batch ? ` · Lot ${adjustment.batch.batchNumber}` : ""}
                         </div>
 
-                        <div className="flex shrink-0 items-end justify-between gap-3 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:justify-between sm:border-0 sm:pt-0">
-                          <div className="text-right">
-                            <div className="text-lg font-bold tabular-nums text-slate-900">
-                              −{formatQty(adjustment.quantity)} <span className="text-sm font-semibold text-slate-400">{adjustment.item.unit}</span>
-                            </div>
-                            {adjustment.totalCost != null && (
-                              <div className="mt-0.5 text-xs font-semibold text-red-600">{rupiah(Number(adjustment.totalCost))}</div>
-                            )}
-                          </div>
-                          {adjustment.evidenceUrl && (
-                            <a
-                              href={adjustment.evidenceUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              title="Lihat bukti foto"
-                              className="group relative block h-12 w-12 overflow-hidden rounded-xl border border-slate-200"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={adjustment.evidenceUrl} alt="Bukti kejadian" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                              <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white transition-colors group-hover:bg-slate-900/40">
-                                <ImageIcon className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
-                              </span>
-                            </a>
-                          )}
+                        <p className="mt-1.5 text-sm leading-5 text-slate-600">{adjustment.note}</p>
+
+                        <div className="mt-2.5 inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500">
+                          <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          Dicatat oleh
+                          <strong className="font-semibold text-slate-700">
+                            {adjustment.createdBy ? adjustment.createdBy.name || adjustment.createdBy.email.split("@")[0] : "Sistem"}
+                          </strong>
+                          {adjustment.createdBy?.role && <span className="text-slate-400">· {getRoleName(adjustment.createdBy.role)}</span>}
                         </div>
                       </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )
-          })}
+
+                      {adjustment.evidenceUrl && (
+                        <a
+                          href={adjustment.evidenceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Lihat bukti foto"
+                          className="group relative block shrink-0 h-12 w-12 overflow-hidden rounded-xl border border-slate-200"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={adjustment.evidenceUrl} alt="Bukti kejadian" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                          <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white transition-colors group-hover:bg-slate-900/40">
+                            <ImageIcon className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                          </span>
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import { ConfirmModal } from "@/components/ui/confirm-modal"
 import { StableDraftInput } from "@/components/ui/stable-draft-input"
 import { useCanEdit, DISABLED_ACTION_CLASS, NO_EDIT_PERMISSION_TITLE } from "@/lib/use-can-edit"
 import { useLiveRefresh } from "@/lib/use-live-refresh"
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { costPerBaseUnit, formatInventoryQuantity, multiplyInventoryQuantity, parseInventoryDecimal, parseInventoryQuantity, quantityInPackages, QuantityInputError } from "@/lib/inventory-quantity"
 import {
   Plus,
@@ -177,6 +178,9 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("Semua")
+  const focusedInventory = useFocusedInventoryDisplay()
+  const [showInactive, setShowInactive] = useState(false)
+  const activeOnly = focusedInventory && !showInactive
   const [showModal, setShowModal] = useState(false)
   const [editItem, setEditItem] = useState<Item | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -243,6 +247,7 @@ export default function InventoryPage() {
   const fetchItems = useCallback(async (nextPage = 1, { silent = false } = {}) => {
     if (!silent) setLoading(true)
     const p = new URLSearchParams({ page: String(nextPage) })
+    if (activeOnly) p.set("active", "true")
     if (debouncedSearch)      p.set("search",   debouncedSearch)
     if (category !== "Semua") p.set("category", category)
     const res = await fetch(`/api/inventory?${p}`)
@@ -257,7 +262,7 @@ export default function InventoryPage() {
       setServerCategories(data.categories)
     }
     setLoading(false)
-  }, [debouncedSearch, category])
+  }, [debouncedSearch, category, activeOnly])
 
   async function fetchLocations() {
     const res = await fetch("/api/locations")
@@ -460,7 +465,7 @@ export default function InventoryPage() {
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Master Inventori</h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            {totalAll} item terdaftar
+            {totalAll} item {activeOnly ? "aktif" : "terdaftar"}
             {missingCost > 0 && <span className="text-orange-500 ml-1">· {missingCost} tanpa harga pokok</span>}
           </p>
         </div>
@@ -515,6 +520,16 @@ export default function InventoryPage() {
           ))}
         </div>
       </div>
+
+      {focusedInventory && (
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-slate-500">
+          <input type="checkbox" checked={showInactive} onChange={(event) => {
+            setShowInactive(event.target.checked)
+            setCategory("Semua")
+          }} className="h-4 w-4 accent-blue-600" />
+          Tampilkan item nonaktif
+        </label>
+      )}
 
       {/* Table */}
       <div ref={listRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white">

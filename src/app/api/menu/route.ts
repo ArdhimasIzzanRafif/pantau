@@ -16,17 +16,22 @@ export async function GET(req: NextRequest) {
   const pageParam = searchParams.get("page")
   // Mode ringan untuk dropdown/daftar kategori — tanpa resep & modifier bertingkat.
   const minimal = searchParams.get("minimal") === "1"
-
-  const where: Prisma.InventoryItemWhereInput = {
+  const active = searchParams.get("active")
+  const scope: Prisma.InventoryItemWhereInput = {
     organizationId: user.organizationId,
     isMenuItem: true,
+    ...(active !== null && { isActive: active === "true" }),
+  }
+
+  const where: Prisma.InventoryItemWhereInput = {
+    ...scope,
     ...(search && { name: { contains: search, mode: "insensitive" } }),
     ...(category && { category }),
   }
 
   if (minimal) {
     const rows = await prisma.inventoryItem.findMany({
-      where: { organizationId: user.organizationId, isMenuItem: true },
+      where: scope,
       select: { id: true, name: true, category: true, isActive: true },
       orderBy: { name: "asc" },
     })
@@ -71,7 +76,7 @@ export async function GET(req: NextRequest) {
       skip: (page - 1) * take,
       take,
     }),
-    prisma.inventoryItem.count({ where: { organizationId: user.organizationId, isMenuItem: true } }),
+    prisma.inventoryItem.count({ where: scope }),
   ])
 
   return ok({ items, total, page, pages: Math.ceil(total / take), totalAll })

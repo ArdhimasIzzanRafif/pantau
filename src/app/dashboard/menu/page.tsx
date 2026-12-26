@@ -9,6 +9,7 @@ import { StableDraftInput, StableDraftTextarea } from "@/components/ui/stable-dr
 import { useConfirm } from "@/components/ui/use-confirm"
 import { useCanEdit, DISABLED_ACTION_CLASS, NO_EDIT_PERMISSION_TITLE } from "@/lib/use-can-edit"
 import { useLiveRefresh } from "@/lib/use-live-refresh"
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import {
   Plus,
   Search,
@@ -313,6 +314,9 @@ export default function MenuPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("Semua")
+  const focusedInventory = useFocusedInventoryDisplay()
+  const [showInactive, setShowInactive] = useState(false)
+  const activeOnly = focusedInventory && !showInactive
   const [menuPage, setMenuPage] = useState(1)
   const [menuPageSize, setMenuPageSize] = useState(LIST_PAGE_SIZE)
   const [showAllMenus, setShowAllMenus] = useState(false)
@@ -320,7 +324,7 @@ export default function MenuPage() {
   // Daftar ringan seluruh menu (id/nama/kategori) — dipakai chip kategori dan
   // pemilih menu di aturan diskon, yang tetap butuh semua menu meski daftar
   // utamanya dipaginasi.
-  const [menuOptions, setMenuOptions] = useState<{ id: string; name: string; category: string | null }[]>([])
+  const [menuOptions, setMenuOptions] = useState<{ id: string; name: string; category: string | null; isActive: boolean }[]>([])
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const menuListRef = useRef<HTMLDivElement>(null)
 
@@ -378,6 +382,7 @@ export default function MenuPage() {
   const fetchMenus = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
     const p = new URLSearchParams()
+    if (activeOnly) p.set("active", "true")
     if (debouncedSearch)      p.set("search",   debouncedSearch)
     if (category !== "Semua") p.set("category", category)
     if (!showAllMenus) {
@@ -396,7 +401,7 @@ export default function MenuPage() {
       }
     }
     setLoading(false)
-  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize])
+  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize, activeOnly])
 
   async function fetchMenuOptions() {
     const res = await fetch("/api/menu?minimal=1")
@@ -965,7 +970,8 @@ export default function MenuPage() {
     return ingredient ? ingredient.isTrackable : true
   }
 
-  const uniqueCategories = Array.from(new Set(menuOptions.map((m) => m.category).filter(Boolean))) as string[]
+  const listedMenuOptions = activeOnly ? menuOptions.filter((menu) => menu.isActive) : menuOptions
+  const uniqueCategories = Array.from(new Set(listedMenuOptions.map((m) => m.category).filter(Boolean))) as string[]
   const allCategories = ["Semua", ...uniqueCategories.sort()]
 
   return (
@@ -974,7 +980,7 @@ export default function MenuPage() {
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Master Menu</h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            {menuOptions.length} menu terdaftar
+            {listedMenuOptions.length} menu {activeOnly ? "aktif" : "terdaftar"}
           </p>
         </div>
         <button
@@ -1013,6 +1019,17 @@ export default function MenuPage() {
             ))}
           </div>
         </div>
+
+      {focusedInventory && (
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-slate-500">
+          <input type="checkbox" checked={showInactive} onChange={(event) => {
+            setShowInactive(event.target.checked)
+            setCategory("Semua")
+            setMenuPage(1)
+          }} className="h-4 w-4 accent-blue-600" />
+          Tampilkan menu nonaktif
+        </label>
+      )}
 
       <div ref={menuListRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? (

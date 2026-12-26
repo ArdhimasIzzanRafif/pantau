@@ -6,8 +6,9 @@ export async function GET() {
   if (isResponse(user)) return user
 
   const orgId = user.organizationId
+  const completedOpnames = { organizationId: orgId, status: "REVIEWED" } as const
 
-  const [activeLocations, openAlerts, recentOpnames, pendingTransfers, completedOpnamesCount] = await Promise.all([
+  const [activeLocations, openAlerts, recentOpnames, pendingTransfers, completedOpnamesCount, completedLoss] = await Promise.all([
     prisma.location.count({ where: { organizationId: orgId, isActive: true } }),
     prisma.alert.findMany({
       where: { organizationId: orgId, isResolved: false },
@@ -27,8 +28,10 @@ export async function GET() {
     prisma.stockTransfer.count({
       where: { organizationId: orgId, status: "SENT" },
     }),
-    prisma.stockOpname.count({
-      where: { organizationId: orgId, status: "REVIEWED" },
+    prisma.stockOpname.count({ where: completedOpnames }),
+    prisma.stockOpnameItem.aggregate({
+      where: { opname: completedOpnames, item: { isTrackable: true } },
+      _sum: { estimatedLoss: true },
     }),
   ])
 
@@ -70,13 +73,6 @@ export async function GET() {
       || (!!alert.itemId && !!alert.locationId && configuredKeys.has(`${alert.itemId}:${alert.locationId}`))
   }).slice(0, 10)
 
-  const totalLoss = recentOpnames.reduce((sum, op) => {
-    return sum + op.items.reduce((s, i) => {
-      if (!i.item.isTrackable) return s
-      return s + (i.estimatedLoss ? Number(i.estimatedLoss) : 0)
-    }, 0)
-  }, 0)
-
   return ok({
     activeLocations,
     openAlerts: visibleOpenAlerts,
@@ -84,7 +80,7 @@ export async function GET() {
     criticalAlertsCount: visibleOpenAlerts.filter((a) => a.severity === "CRITICAL").length,
     recentOpnames,
     pendingTransfers,
-    estimatedLoss: totalLoss,
+    estimatedLoss: Number(completedLoss._sum.estimatedLoss ?? 0),
     opnamesCount: recentOpnames.length,
     completedOpnamesCount,
   })

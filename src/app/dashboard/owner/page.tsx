@@ -349,8 +349,8 @@ export default function OwnerDashboard() {
                   },
                   {
                     label: "Estimasi Rugi",
-                    detail: "Dari opname yang diajukan",
-                    value: stats.estimatedLoss > 0 ? formatRpShort(stats.estimatedLoss) : "—",
+                    detail: "Dari opname yang selesai",
+                    value: stats.completedOpnamesCount > 0 ? formatRpShort(stats.estimatedLoss) : "—",
                     icon: TrendingDown,
                     accent: "bg-rose-50 text-rose-700",
                   },

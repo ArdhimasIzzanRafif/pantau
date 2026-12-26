@@ -1,6 +1,6 @@
 "use client"
 
-import { PeriodSources } from "@/components/history-sources"
+import { PeriodSources, ReceiptPhotoSource } from "@/components/history-sources"
 
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 
@@ -1883,6 +1883,7 @@ export default function GoodsReceiptPage() {
                       </button>
                     </div>
                   )}
+                  <ReceiptPhotoSource receivedAt={r.receivedAt} imageUrl={r.imageUrl} />
                   {r.notes && r.notes.trim() !== IMPORTED_RECEIPT_NOTE && (
                     <div className="mt-2 break-words rounded-lg bg-slate-50 px-3 py-2 text-xs italic leading-relaxed text-slate-400">{r.notes}</div>
                   )}

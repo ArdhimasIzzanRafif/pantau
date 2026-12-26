@@ -64,6 +64,31 @@ export function PurchaseSourceInfo({ id }: { id: string }) {
   return p ? <Timeline p={p} /> : null
 }
 
+export function ReceiptPhotoSource({ receivedAt, imageUrl }: { receivedAt: string; imageUrl: string | null }) {
+  const sources = useContext(Sources)
+  if (!sources || imageUrl) return null
+  const day = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(receivedAt))
+  if (day < sources.from || day > sources.to) return null
+  return <span className="mt-2 block text-xs font-medium text-amber-800">Bukti foto penerimaan tidak tersedia pada catatan ini.</span>
+}
+
+function FeatureTimeline() {
+  return <div className="space-y-2 text-xs leading-5">
+    <p>Riwayat kode setelah periode ini tidak membuktikan fitur tersebut sudah berjalan saat transaksi 6–12 Desember diproses.</p>
+    <div className="overflow-x-auto rounded-xl border border-blue-100 bg-white">
+      <table className="w-full min-w-[540px] text-left">
+        <thead className="bg-blue-50"><tr><th className="px-3 py-2">Tanggal perubahan kode</th><th className="px-3 py-2">Fitur</th><th className="px-3 py-2">Batas bukti periode</th></tr></thead>
+        <tbody>
+          <tr className="border-t border-blue-100"><td className="px-3 py-2">15 Des 2026</td><td className="px-3 py-2">Pemrosesan pembayaran dan pemotongan stok POS</td><td className="px-3 py-2">Hasil uji versi baru tidak membuktikan pemrosesan otomatis saat transaksi historis.</td></tr>
+          <tr className="border-t border-blue-100"><td className="px-3 py-2">17 Des 2026</td><td className="px-3 py-2">Foto penerimaan pemasok menjadi opsional</td><td className="px-3 py-2">Penerimaan tanpa foto tetap ditampilkan tanpa bukti foto.</td></tr>
+          <tr className="border-t border-blue-100"><td className="px-3 py-2">20 Des 2026</td><td className="px-3 py-2">Penyaringan pesan pemasok yang tidak terkait pesanan</td><td className="px-3 py-2">Balasan pada linimasa Pantau tetap dibedakan dari waktu pesan WhatsApp asli.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Tanggal di atas berasal dari riwayat kode, bukan bukti waktu rilis di hosting.</p>
+  </div>
+}
+
 function Match({ a }: { a: AlertSource }) {
   return <div className="mt-1 text-xs leading-5 text-slate-600">
     <strong className="font-semibold text-slate-800">{a.match}</strong>
@@ -130,6 +155,10 @@ export function PeriodSources({ section, onFilter }: { section?: Area; onFilter?
         <p>{sales.filter(s=>s.via==="Impor langsung").length} struk diimpor langsung dan {sales.filter(s=>s.via==="API POS").length} melalui API POS. Jam penjualan mengikuti Excel. Akun Pantau dan shift ditautkan belakangan. Nama kasir sumber mengikuti setiap struk Excel.</p>
         <p>HPP Rp{number(d.cost)} termasuk {sales.filter(s=>s.estimated).length} struk dengan estimasi. Log teknis setelah 12 Desember pada akun salinan: {d.postPeriodLogs}.</p>
       </div>
+    </details>}
+    {(!section || section === "purchases") && <details className="mt-1">
+      <summary className="cursor-pointer font-medium">Perubahan fitur setelah 12 Desember</summary>
+      <div className="mt-2"><FeatureTimeline /></div>
     </details>}
     {(section ? [section] : Object.keys(parts) as Area[]).map(k => <details className="mt-1" key={k}>
       <summary className="cursor-pointer font-medium">{parts[k][0]}</summary><div className="mt-2">{parts[k][1]}</div>

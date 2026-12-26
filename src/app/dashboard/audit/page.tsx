@@ -1,6 +1,6 @@
 "use client"
 
-import { PeriodSources, ShiftSource } from "@/components/history-sources"
+import { PeriodSources, ReceiptPhotoSource, ShiftSource } from "@/components/history-sources"
 
 import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
 
@@ -63,6 +63,7 @@ type ReceiptItem = {
 }
 type GoodsReceipt = {
   id: string; supplier: string | null; receiptNumber: string | null; notes: string | null; receivedAt: string
+  imageUrl: string | null
   location: { id: string; name: string }; items: ReceiptItem[]
 }
 
@@ -665,6 +666,7 @@ export default function AuditPage() {
                         <div className="text-xs text-slate-400 mt-0.5">
                           {!focusedInventory && gr.supplier ? `dari ${gr.supplier} · ` : ""}{gr.items.length} item
                         </div>
+                        <ReceiptPhotoSource receivedAt={gr.receivedAt} imageUrl={gr.imageUrl} />
                       </div>
                       <div className="shrink-0 whitespace-nowrap text-right text-xs text-slate-400">{fmtDate(gr.receivedAt)}</div>
                     </RowLink>

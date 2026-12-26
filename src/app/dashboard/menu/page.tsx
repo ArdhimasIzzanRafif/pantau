@@ -994,8 +994,8 @@ export default function MenuPage() {
         </button>
       </div>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
-        <div className="relative min-w-0">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="relative min-w-0 lg:max-w-56">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"

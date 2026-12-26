@@ -994,8 +994,8 @@ export default function MenuPage() {
         </button>
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="relative min-w-0 sm:max-w-md">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+        <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
@@ -1003,25 +1003,22 @@ export default function MenuPage() {
             placeholder="Cari nama menu..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setMenuPage(1) }}
-            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        <div className="space-y-2.5 border-t border-slate-100 pt-4">
-          <p className="text-xs font-semibold text-slate-500">Kategori menu</p>
-          <div role="group" aria-label="Kategori menu" className="flex flex-wrap gap-2">
-            {allCategories.map((cat) => (
-              <button
-                key={cat}
-                aria-pressed={category === cat}
-                onClick={() => { setCategory(cat); setMenuPage(1) }}
-                className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
-                  category === cat ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+        <div role="group" aria-label="Kategori menu" className="-mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible lg:pb-0">
+          {allCategories.map((cat) => (
+            <button
+              key={cat}
+              aria-pressed={category === cat}
+              onClick={() => { setCategory(cat); setMenuPage(1) }}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2.5 text-xs font-semibold transition-colors ${category === cat
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
       </div>
 

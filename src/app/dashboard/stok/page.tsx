@@ -1,6 +1,8 @@
 "use client"
 
 import { PeriodSources } from "@/components/history-sources"
+import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
+import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 
 import { formatNumber } from "@/lib/utils"
 import { useState, useEffect } from "react"
@@ -44,6 +46,9 @@ type ItemRow = {
 
 type Location = { id: string; name: string; type: string }
 const PAGE_SIZE = 5
+const closingDateLabel = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta",
+}).format(new Date(`${FOCUSED_INVENTORY_PERIOD.to}T00:00:00+07:00`))
 
 /**
  * "250 dikunci untuk Outlet Cabang 2 (belum dikirim) · bebas 0" — stok yang
@@ -61,50 +66,77 @@ function InfoDikunci({ qty, dikunci, tujuan }: { qty: number; dikunci: number; t
 }
 
 export default function StokPage() {
+  const focusedInventory = useFocusedInventoryDisplay()
+  const [showCurrentStock, setShowCurrentStock] = useState(false)
+  const closingDate = focusedInventory && !showCurrentStock ? FOCUSED_INVENTORY_PERIOD.to : null
+  const [loadedDate, setLoadedDate] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
   const [balances, setBalances] = useState<StockBalance[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("Semua")
-  const [activeLocationId, setActiveLocationId] = useState("Semua")
+  const [selectedLocationId, setActiveLocationId] = useState<string | null>(null)
+  const activeLocationId = selectedLocationId ?? (closingDate && locations.some((location) => location.id === FOCUSED_INVENTORY_PERIOD.locationId)
+    ? FOCUSED_INVENTORY_PERIOD.locationId
+    : "Semua")
   const [locationSearch, setLocationSearch] = useState("")
   const [locationPage, setLocationPage] = useState(1)
   const [showAllLocations, setShowAllLocations] = useState(false)
   const [itemPage, setItemPage] = useState(1)
   const [showAllItems, setShowAllItems] = useState(false)
 
-  async function fetchData(opts?: { silent?: boolean }) {
-    if (!opts?.silent) setLoading(true)
-    try {
-      const [bRes, lRes] = await Promise.all([
-        fetch("/api/stock-balances"),
-        fetch("/api/locations"),
-      ])
-      if (bRes.ok) setBalances(await bRes.json())
-      if (lRes.ok) setLocations(await lRes.json())
-      setLastUpdated(new Date())
-    } finally {
-      if (!opts?.silent) setLoading(false)
-    }
-  }
-
   useEffect(() => {
+    const controller = new AbortController()
+    const balanceUrl = closingDate ? `/api/stock-balances?closingDate=${closingDate}` : "/api/stock-balances"
+
+    async function fetchData(silent = false) {
+      if (!silent) {
+        setLoading(true)
+        setLoadError(false)
+      }
+      try {
+        const [bRes, lRes] = await Promise.all([
+          fetch(balanceUrl, { signal: controller.signal }),
+          fetch("/api/locations", { signal: controller.signal }),
+        ])
+        if (!bRes.ok || !lRes.ok) throw new Error("Stok per lokasi tidak dapat dimuat")
+        const [nextBalances, nextLocations] = await Promise.all([bRes.json(), lRes.json()])
+        if (controller.signal.aborted) return
+        setBalances(nextBalances)
+        setLocations(nextLocations)
+        setLoadedDate(closingDate)
+        setLastUpdated(new Date())
+        setLoadError(false)
+      } catch {
+        if (!controller.signal.aborted && !silent) setLoadError(true)
+      } finally {
+        if (!controller.signal.aborted && !silent) setLoading(false)
+      }
+    }
+
     const timeoutId = window.setTimeout(() => { void fetchData() }, 0)
-    // Auto-refresh: polling berkala + saat tab kembali difokuskan, tanpa
-    // spinner penuh agar stok terlihat "realtime" tanpa klik Refresh manual.
-    const intervalId = window.setInterval(() => { void fetchData({ silent: true }) }, 15_000)
-    const onFocus = () => { void fetchData({ silent: true }) }
-    const onVisible = () => { if (document.visibilityState === "visible") void fetchData({ silent: true }) }
+    if (closingDate) {
+      return () => {
+        window.clearTimeout(timeoutId)
+        controller.abort()
+      }
+    }
+
+    const intervalId = window.setInterval(() => { void fetchData(true) }, 15_000)
+    const onFocus = () => { void fetchData(true) }
+    const onVisible = () => { if (document.visibilityState === "visible") void fetchData(true) }
     window.addEventListener("focus", onFocus)
     document.addEventListener("visibilitychange", onVisible)
     return () => {
+      controller.abort()
       window.clearTimeout(timeoutId)
       window.clearInterval(intervalId)
       window.removeEventListener("focus", onFocus)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [])
+  }, [closingDate])
 
   const itemMap = new Map<string, ItemRow>()
   for (const b of balances) {
@@ -202,14 +234,41 @@ export default function StokPage() {
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Stok per Lokasi</h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            {items.length} item
-            {lastUpdated && ` · Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`}
+            {loadedDate === closingDate && `${items.length} item`}
+            {closingDate && ` · Saldo akhir ${closingDateLabel} WIB`}
+            {!closingDate && lastUpdated && ` · Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`}
           </p>
         </div>
+        {focusedInventory && (
+          <div className="flex flex-wrap gap-2" aria-label="Periode stok" role="group">
+            {[false, true].map((current) => (
+              <button
+                key={String(current)}
+                type="button"
+                aria-pressed={showCurrentStock === current}
+                onClick={() => {
+                  if (showCurrentStock === current) return
+                  setShowCurrentStock(current)
+                  setActiveLocationId(null)
+                  setItemPage(1)
+                }}
+                className={`rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${showCurrentStock === current
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+              >
+                {current ? "Stok terkini" : closingDateLabel}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <PeriodSources section="stock" />
-      {loading ? (
+      {loadError ? (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          Stok per lokasi gagal dimuat. Segarkan halaman untuk mencoba lagi.
+        </p>
+      ) : loading || loadedDate !== closingDate ? (
         <div className="flex items-center justify-center py-20">
           <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
         </div>

@@ -8,7 +8,7 @@ import { FormAlert } from "@/components/ui/form-alert"
 import { isValidEmail, normalizeEmail } from "@/lib/email-validation"
 import {
   Users, Plus, Trash2, Loader2, Crown, Package, Eye, EyeOff,
-  Warehouse, Store, MapPin, Pencil, Check, X, ShoppingCart, ShieldCheck, ChevronDown,
+  Store, MapPin, Pencil, Check, X, ShoppingCart, ShieldCheck,
 } from "lucide-react"
 
 type Member = {
@@ -26,28 +26,21 @@ type Location = {
   name: string
   type: "WAREHOUSE" | "OUTLET"
   address: string | null
-  whatsappPhone: string | null
-  fulfillmentWarehouseId: string | null
   isActive: boolean
 }
 
 type LocationForm = {
   name: string
   address: string
-  whatsappPhone: string
-  fulfillmentWarehouseId: string
 }
 
 const emptyLocationForm: LocationForm = {
   name: "",
   address: "",
-  whatsappPhone: "",
-  fulfillmentWarehouseId: "",
 }
 
 const locationInputClass = "min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm"
 const locationLabelClass = "mb-2 block text-sm font-medium leading-5 text-slate-700"
-const locationHelpClass = "mt-2 text-xs leading-5 text-slate-500"
 
 const ROLES = [
   { value: "ADMIN_GUDANG", label: "Admin Gudang", desc: "Kelola inventori & transfer", icon: Package },
@@ -79,7 +72,7 @@ function requiresLocationAssignment(role: string) {
   return role === "ADMIN_GUDANG" || role === "SUPERVISOR" || role === "KASIR"
 }
 
-type Tab = "tim" | "gudang" | "outlet"
+type Tab = "tim" | "outlet"
 
 export default function ManagementPage() {
   const { data: session } = useSession()
@@ -118,7 +111,6 @@ export default function ManagementPage() {
   const isOwner = (session?.user as { role?: string })?.role === "OWNER"
   const currentUserId = (session?.user as { id?: string })?.id
 
-  const warehouses = locations.filter((l) => l.type === "WAREHOUSE")
   const outlets = locations.filter((l) => l.type === "OUTLET")
   const editAssignableLocations = locationsForRole(editForm.role, locations)
   const memberAssignableLocations = locationsForRole(memberForm.role, locations)
@@ -243,7 +235,7 @@ export default function ManagementPage() {
   }
 
   // ── Location actions ──
-  async function addLocation(type: "WAREHOUSE" | "OUTLET") {
+  async function addOutlet() {
     setSubmittingLoc(true)
     setLocError("")
     const res = await fetch("/api/locations", {
@@ -252,9 +244,7 @@ export default function ManagementPage() {
       body: JSON.stringify({
         name: locForm.name,
         address: locForm.address || null,
-        type,
-        whatsappPhone: locForm.whatsappPhone || null,
-        fulfillmentWarehouseId: type === "OUTLET" ? locForm.fulfillmentWarehouseId || null : null,
+        type: "OUTLET",
       }),
     })
     if (res.ok) {
@@ -275,8 +265,6 @@ export default function ManagementPage() {
       body: JSON.stringify({
         name: editLocForm.name,
         address: editLocForm.address || null,
-        whatsappPhone: editLocForm.whatsappPhone || null,
-        fulfillmentWarehouseId: editLocForm.fulfillmentWarehouseId || null,
       }),
     })
     if (res.ok) { setEditingLoc(null); fetchLocations() }
@@ -301,7 +289,6 @@ export default function ManagementPage() {
 
   const tabs: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
     { id: "tim", label: "Tim", icon: Users, count: members.length },
-    { id: "gudang", label: "Gudang", icon: Warehouse, count: warehouses.length },
     { id: "outlet", label: "Outlet", icon: Store, count: outlets.length },
   ]
 
@@ -309,7 +296,7 @@ export default function ManagementPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-light text-slate-900 tracking-tight">Manajemen</h1>
-        <p className="text-slate-500 text-sm mt-0.5">Kelola anggota tim, gudang, dan outlet bisnis</p>
+        <p className="text-slate-500 text-sm mt-0.5">Kelola anggota tim dan outlet bisnis</p>
       </div>
 
       {/* Permission shortcut */}
@@ -324,7 +311,7 @@ export default function ManagementPage() {
       </Link>
 
       {/* Tabs */}
-      <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:flex sm:w-fit sm:flex-wrap">
+      <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:flex sm:w-fit sm:flex-wrap">
         {tabs.map((t) => {
           const Icon = t.icon
           return (
@@ -753,12 +740,10 @@ export default function ManagementPage() {
         </div>
       )}
 
-      {/* ── TAB: GUDANG / OUTLET ── */}
-      {(activeTab === "gudang" || activeTab === "outlet") && (
-        <LocationTab
-          type={activeTab === "gudang" ? "WAREHOUSE" : "OUTLET"}
-          locations={activeTab === "gudang" ? warehouses : outlets}
-          warehouses={warehouses}
+      {/* ── TAB: OUTLET ── */}
+      {activeTab === "outlet" && (
+        <OutletTab
+          locations={outlets}
           loading={loadingLoc}
           isOwner={isOwner}
           showForm={showLocForm}
@@ -767,7 +752,7 @@ export default function ManagementPage() {
           setForm={setLocForm}
           error={locError}
           submitting={submittingLoc}
-          onAdd={() => addLocation(activeTab === "gudang" ? "WAREHOUSE" : "OUTLET")}
+          onAdd={addOutlet}
           editingId={editingLoc}
           editForm={editLocForm}
           setEditForm={setEditLocForm}
@@ -776,8 +761,6 @@ export default function ManagementPage() {
             setEditLocForm({
               name: loc.name,
               address: loc.address ?? "",
-              whatsappPhone: loc.whatsappPhone ?? "",
-              fulfillmentWarehouseId: loc.fulfillmentWarehouseId ?? "",
             })
           }}
           onSaveEdit={saveEditLoc}
@@ -791,14 +774,12 @@ export default function ManagementPage() {
   )
 }
 
-function LocationTab({
-  type, locations, warehouses, loading, isOwner,
+function OutletTab({
+  locations, loading, isOwner,
   showForm, setShowForm, form, setForm, error, submitting, onAdd,
   editingId, editForm, setEditForm, onStartEdit, onSaveEdit, onCancelEdit, onDeactivate,
 }: {
-  type: "WAREHOUSE" | "OUTLET"
   locations: Location[]
-  warehouses: Location[]
   loading: boolean
   isOwner: boolean
   showForm: boolean
@@ -816,38 +797,33 @@ function LocationTab({
   onCancelEdit: () => void
   onDeactivate: (id: string, name: string) => void
 }) {
-  const isGudang = type === "WAREHOUSE"
-  const Icon = isGudang ? Warehouse : Store
-  const label = isGudang ? "Gudang" : "Outlet"
-  const emptyDesc = isGudang ? "Tempat penyimpanan stok utama" : "Cabang atau titik penjualan"
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">{locations.length} {label.toLowerCase()} aktif</p>
+        <p className="text-sm text-slate-500">{locations.length} outlet aktif</p>
         {isOwner && (
           <button
             onClick={() => setShowForm(!showForm)}
             className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-full transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Tambah {label}
+            Tambah Outlet
           </button>
         )}
       </div>
 
       {showForm && isOwner && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="mb-6 text-lg font-semibold leading-7 text-slate-900">Tambah {label} Baru</h2>
+          <h2 className="mb-6 text-lg font-semibold leading-7 text-slate-900">Tambah Outlet Baru</h2>
           {error && <div className="mb-6"><FormAlert message={error} /></div>}
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
             <div className="min-w-0">
-              <label htmlFor="new-location-name" className={locationLabelClass}>Nama {label} <span className="text-red-500">*</span></label>
+              <label htmlFor="new-location-name" className={locationLabelClass}>Nama Outlet <span className="text-red-500">*</span></label>
               <input
                 id="new-location-name"
                 type="text"
                 required
-                placeholder={isGudang ? "Gudang Utama, Gudang Barat..." : "Outlet Denpasar, Cabang Kuta..."}
+                placeholder="Outlet Denpasar, Cabang Kuta..."
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className={locationInputClass}
@@ -864,39 +840,6 @@ function LocationTab({
                 className={locationInputClass}
               />
             </div>
-            <div className="min-w-0">
-              <label htmlFor="new-location-phone" className={locationLabelClass}>{isGudang ? "WhatsApp admin gudang" : "WhatsApp penanggung jawab"}</label>
-              <input
-                id="new-location-phone"
-                aria-describedby="new-location-phone-help"
-                type="tel"
-                inputMode="tel"
-                placeholder="Contoh: +62 800-0000-0000"
-                value={form.whatsappPhone}
-                onChange={(e) => setForm({ ...form, whatsappPhone: e.target.value })}
-                className={locationInputClass}
-              />
-              <p id="new-location-phone-help" className={locationHelpClass}>{isGudang ? "Menerima peringatan stok outlet yang dipasok gudang ini." : "Untuk komunikasi operasional outlet."}</p>
-            </div>
-            {!isGudang && (
-              <div className="min-w-0">
-                <label htmlFor="new-outlet-warehouse" className={locationLabelClass}>Gudang pemenuhan</label>
-                <div className="relative min-w-0">
-                  <select
-                    id="new-outlet-warehouse"
-                    aria-describedby="new-outlet-warehouse-help"
-                    value={form.fulfillmentWarehouseId}
-                    onChange={(e) => setForm({ ...form, fulfillmentWarehouseId: e.target.value })}
-                    className={`${locationInputClass} appearance-none truncate pr-10`}
-                  >
-                    <option value="">Belum dipasangkan</option>
-                    {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
-                  </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                </div>
-                <p id="new-outlet-warehouse-help" className={locationHelpClass}>Permintaan stok outlet diteruskan ke gudang ini.</p>
-              </div>
-            )}
           </div>
           <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row">
             <button
@@ -904,7 +847,7 @@ function LocationTab({
               disabled={submitting || !form.name.trim()}
               className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold leading-6 text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
             >
-              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...</> : `Simpan ${label}`}
+              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...</> : "Simpan Outlet"}
             </button>
             <button
               onClick={() => { setShowForm(false); setForm(emptyLocationForm) }}
@@ -924,10 +867,10 @@ function LocationTab({
         ) : locations.length === 0 ? (
           <div className="py-20 text-center">
             <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Icon className="w-7 h-7 text-slate-400" />
+              <Store className="h-7 w-7 text-slate-400" />
             </div>
-            <div className="text-slate-600 font-semibold">Belum ada {label.toLowerCase()}</div>
-            <div className="text-slate-400 text-sm mt-1">{emptyDesc}</div>
+            <div className="text-slate-600 font-semibold">Belum ada outlet</div>
+            <div className="text-slate-400 text-sm mt-1">Cabang atau titik penjualan</div>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -937,13 +880,13 @@ function LocationTab({
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <label className="block">
-                        <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama {label}</span>
+                        <span className="mb-1.5 block text-xs font-medium text-slate-600">Nama Outlet</span>
                         <input
                           type="text"
                           value={editForm.name}
                           onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                           className="min-h-11 w-full rounded-xl border border-blue-300 bg-blue-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          placeholder={`Nama ${label.toLowerCase()}`}
+                          placeholder="Nama outlet"
                         />
                       </label>
                       <label className="block">
@@ -957,36 +900,6 @@ function LocationTab({
                         />
                       </label>
                     </div>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-medium text-slate-600">
-                        {isGudang ? "WhatsApp admin gudang" : "WhatsApp penanggung jawab outlet"}
-                      </span>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={editForm.whatsappPhone}
-                        onChange={(e) => setEditForm({ ...editForm, whatsappPhone: e.target.value })}
-                        className="min-h-11 w-full rounded-xl border border-blue-300 bg-blue-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="Contoh: +62 800-0000-0000"
-                      />
-                    </label>
-                    {!isGudang && (
-                      <div>
-                        <label htmlFor={`outlet-warehouse-${loc.id}`} className="mb-1.5 block text-xs font-medium text-slate-600">Gudang pemenuhan outlet</label>
-                        <div className="relative min-w-0">
-                          <select
-                            id={`outlet-warehouse-${loc.id}`}
-                            value={editForm.fulfillmentWarehouseId}
-                            onChange={(e) => setEditForm({ ...editForm, fulfillmentWarehouseId: e.target.value })}
-                            className="min-h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-blue-300 bg-blue-50 py-2 pl-3 pr-10 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm"
-                          >
-                            <option value="">Belum dipasangkan</option>
-                            {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}
-                          </select>
-                          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        </div>
-                      </div>
-                    )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         onClick={() => onSaveEdit(loc.id)}
@@ -1004,10 +917,8 @@ function LocationTab({
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 sm:gap-4">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isGudang ? "bg-blue-100" : "bg-orange-100"
-                    }`}>
-                      <Icon className={`w-5 h-5 ${isGudang ? "text-blue-600" : "text-orange-600"}`} />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100">
+                      <Store className="h-5 w-5 text-orange-600" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium text-slate-900">{loc.name}</div>
@@ -1015,14 +926,6 @@ function LocationTab({
                         <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
                           <MapPin className="w-3 h-3 shrink-0" />
                           <span className="truncate">{loc.address}</span>
-                        </div>
-                      )}
-                      {loc.whatsappPhone && (
-                        <div className="mt-0.5 text-xs text-slate-400">WhatsApp: +{loc.whatsappPhone}</div>
-                      )}
-                      {!isGudang && (
-                        <div className="mt-0.5 text-xs text-slate-400">
-                          Gudang: {warehouses.find((warehouse) => warehouse.id === loc.fulfillmentWarehouseId)?.name ?? "belum dipasangkan"}
                         </div>
                       )}
                     </div>

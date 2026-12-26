@@ -13,6 +13,7 @@ function assignIdentity(
   identity: {
     id: string
     email: string
+    name: string | null
     image: string | null
     organizationId: string | null
     role: string | null
@@ -26,6 +27,7 @@ function assignIdentity(
 ) {
   token.id = identity.id
   token.email = identity.email
+  token.name = identity.name
   token.picture = identity.image
   token.organizationId = identity.organizationId
   token.role = identity.role
@@ -105,6 +107,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         assignIdentity(token, {
           id: user.id as string,
           email: user.email ?? "",
+          name: user.name ?? null,
           image: user.image ?? null,
           organizationId: (user as unknown as Record<string, unknown>).organizationId as string | null,
           role: (user as unknown as Record<string, unknown>).role as string | null,
@@ -144,6 +147,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           assignIdentity(token, {
             id: currentUser.id,
             email: currentUser.email,
+            name: currentUser.name,
             image: currentUser.image,
             organizationId: membership?.organizationId ?? null,
             role: membership?.role ?? null,
@@ -162,6 +166,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async session({ session, token }) {
       session.user.id = token.id as string
       if (token.email) session.user.email = token.email as string
+      session.user.name = typeof token.name === "string" ? token.name : null
       session.user.image = typeof token.picture === "string" ? token.picture : null
       ;(session.user as unknown as Record<string, unknown>).organizationId = token.organizationId
       ;(session.user as unknown as Record<string, unknown>).role = token.role

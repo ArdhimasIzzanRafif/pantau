@@ -5,6 +5,7 @@ import { useSession, signOut } from "next-auth/react"
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { Building2, Save, Loader2, CheckCircle, Lock, QrCode, Upload, Trash2, X, FileText, Wifi, Camera, UserRound } from "lucide-react"
 import { useConfirm } from "@/components/ui/use-confirm"
+import { FormAlert } from "@/components/ui/form-alert"
 import { WhatsAppIntegrationSettings } from "@/components/whatsapp-integration-settings"
 
 const PLAN_META: Record<string, { name: string; price: string; desc: string; rank: number }> = {
@@ -16,9 +17,10 @@ const PLAN_ORDER = ["STARTER", "PRO"] as const
 export default function SettingsPage() {
   const focusedInventory = useFocusedInventoryDisplay()
   const { ask, dialog } = useConfirm()
-  const { data: session } = useSession()
+  const { data: session, update: updateSession } = useSession()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState("")
   const [form, setForm] = useState({ businessName: "", email: "", name: "" })
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileUploading, setProfileUploading] = useState(false)
@@ -163,6 +165,7 @@ export default function SettingsPage() {
     e.preventDefault()
     setSaving(true)
     setSaved(false)
+    setSaveError("")
     try {
       const body: Record<string, string> = { userName: form.name }
       if (isOwner) body.businessName = form.businessName
@@ -171,11 +174,18 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       })
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? "Gagal menyimpan") }
+      if (!res.ok) {
+        const result = await res.json().catch(() => ({})) as { error?: string }
+        throw new Error(result.error ?? "Pengaturan gagal disimpan")
+      }
+      const refreshedSession = await updateSession({})
+      if (!refreshedSession) {
+        throw new Error("Pengaturan tersimpan, tetapi sesi belum diperbarui. Muat ulang halaman untuk melihat nama terbaru.")
+      }
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (err) {
-      console.error(err)
+      setSaveError(err instanceof Error ? err.message : "Pengaturan gagal disimpan")
     } finally {
       setSaving(false)
     }
@@ -408,6 +418,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          <FormAlert message={saveError} onClose={() => setSaveError("")} />
           {isOwner && (
             <div className="pt-2">
               <button

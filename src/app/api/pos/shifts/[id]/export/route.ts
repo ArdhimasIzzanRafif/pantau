@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, err } from "@/lib/api-helpers"
 import { createStyledExcelReport } from "@/lib/excel-report"
 import { getHistoryScope } from "@/lib/history-scope"
+import { canReviewShiftCash } from "@/lib/shift-cash-visibility"
 import { salesHistoryInclude } from "@/lib/sales-history"
 import { shiftTransactionHeaders, shiftTransactionRows } from "@/lib/shift-history"
 
@@ -49,6 +50,13 @@ export async function GET(
     widths: headers.map(() => 20),
     currencyHeaders: ["Harga Per Produk", "Harga Modifier per Produk", "Subtotal", "Diskon Produk", "Diskon Transaksi", "Redeem Poin", "Pajak", "Total"],
     integerHeaders: ["Jumlah Produk", "Jumlah Dibatalkan"],
+    ...(shift.status === "CLOSED" && canReviewShiftCash(user.role) && {
+      cashSummary: {
+        opening: Number(shift.openingBalance),
+        expected: shift.expectedCash == null ? null : Number(shift.expectedCash),
+        counted: shift.closingBalance == null ? null : Number(shift.closingBalance),
+      },
+    }),
   })
   const filename = `riwayat_penjualan_${shift.shiftNumber.replace(/[^a-zA-Z0-9-]/g, "_")}.xlsx`
 

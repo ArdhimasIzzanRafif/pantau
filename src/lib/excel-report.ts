@@ -13,6 +13,7 @@ type ExcelReportOptions = {
   centeredHeaders?: string[]
   reportLayout?: boolean
   freezeColumns?: number
+  cashSummary?: { opening: number; expected: number | null; counted: number | null }
 }
 
 const COLORS = {
@@ -32,6 +33,7 @@ export async function createStyledExcelReport({
   centeredHeaders = [],
   reportLayout = false,
   freezeColumns = 0,
+  cashSummary,
 }: ExcelReportOptions) {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = "Pantau"
@@ -166,6 +168,18 @@ export async function createStyledExcelReport({
     printArea: `A1:${lastColumn}${contentLastRow}`,
     printTitlesRow: `${headerRowNumber}:${headerRowNumber}`,
     margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.15, footer: 0.15 },
+  }
+
+  if (cashSummary) {
+    const summary = workbook.addWorksheet("Ringkasan Kas", { views: [{ showGridLines: false }] })
+    summary.columns = [{ header: "Keterangan", width: 28 }, { header: "Nominal (Rp)", width: 20 }]
+    summary.getRow(1).font = { bold: true }
+    summary.getColumn(2).numFmt = "#,##0.##"
+    summary.addRows([
+      ["Kas Awal", cashSummary.opening],
+      ["Kas Akhir Sistem", cashSummary.expected ?? "Belum tercatat"],
+      ["Kas Akhir Fisik", cashSummary.counted ?? "Belum tercatat"],
+    ])
   }
 
   const buffer = await workbook.xlsx.writeBuffer()

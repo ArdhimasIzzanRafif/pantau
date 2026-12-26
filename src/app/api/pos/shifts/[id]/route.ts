@@ -62,10 +62,10 @@ export async function PATCH(
       method: "CASH",
       order: { shiftId: id, status: "PAID" },
     },
-    _sum: { amount: true },
+    _sum: { amount: true, change: true },
   })
 
-  const cashSales = Number(cashPayments._sum.amount ?? 0)
+  const cashSales = Number(cashPayments._sum.amount ?? 0) - Number(cashPayments._sum.change ?? 0)
   const expectedCash = Number(shift.openingBalance) + cashSales
 
   const claimed = await prisma.pOSShift.updateMany({

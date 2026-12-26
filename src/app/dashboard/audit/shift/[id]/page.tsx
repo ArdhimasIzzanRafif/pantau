@@ -17,7 +17,7 @@ type Order     = {
 }
 type Shift = {
   id: string; shiftNumber: string; status: string
-  openingBalance: number; closingBalance: number | null
+  openingBalance: number; closingBalance: number | null; expectedCash: number | null
   totalSales: number; totalOrders: number
   openedAt: string; closedAt: string | null; notes: string | null
   cashier: { name: string | null }; location: { name: string }
@@ -115,6 +115,8 @@ export default function ShiftDetailPage() {
     </div>
   )
 
+  const endingCash = shift.closingBalance ?? shift.expectedCash
+  const endingCashLabel = shift.closingBalance == null && shift.expectedCash != null ? "Kas Akhir Sistem" : "Kas Akhir"
   const dur = shift.closedAt
     ? Math.round((new Date(shift.closedAt).getTime() - new Date(shift.openedAt).getTime()) / 60000)
     : null
@@ -148,7 +150,7 @@ export default function ShiftDetailPage() {
           { label: "Total Penjualan", value: formatRp(Number(shift.totalSales)), color: "text-blue-600" },
           { label: "Jumlah Order",    value: String(shift.totalOrders),           color: "text-slate-800" },
           { label: "Kas Awal",        value: formatRp(Number(shift.openingBalance)), color: "text-slate-800" },
-          { label: "Kas Akhir",       value: shift.closingBalance !== null ? formatRp(Number(shift.closingBalance)) : "—", color: "text-slate-800" },
+          { label: endingCashLabel, value: endingCash != null ? formatRp(Number(endingCash)) : "—", color: "text-slate-800" },
         ].map((c) => (
           <div key={c.label} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
             <div className="truncate text-xs text-slate-400 mb-1">{c.label}</div>

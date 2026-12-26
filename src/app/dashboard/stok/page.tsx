@@ -234,9 +234,11 @@ export default function StokPage() {
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Stok per Lokasi</h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            {loadedDate === closingDate && `${items.length} item`}
-            {closingDate && ` · Saldo akhir ${closingDateLabel} WIB`}
-            {!closingDate && lastUpdated && ` · Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`}
+            {[
+              loadedDate === closingDate && `${items.length} item`,
+              closingDate && `Saldo akhir ${closingDateLabel} WIB`,
+              !closingDate && loadedDate === null && lastUpdated && `Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`,
+            ].filter(Boolean).join(" · ")}
           </p>
         </div>
         {focusedInventory && (
@@ -353,21 +355,23 @@ export default function StokPage() {
                   <div className={`text-sm font-semibold leading-tight truncate ${active ? "text-white" : "text-slate-900"}`}>
                     {loc.name.replace("Outlet ", "").replace("Gudang ", "")}
                   </div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    {zero > 0 ? (
-                      <span className={`text-xs flex items-center gap-1 ${active ? "text-red-200" : "text-red-500"}`}>
-                        <TrendingDown className="w-3 h-3" /> {zero} habis
-                      </span>
-                    ) : low > 0 ? (
-                      <span className={`text-xs ${active ? "text-yellow-200" : "text-orange-500"}`}>
-                        {low} rendah
-                      </span>
-                    ) : (
-                      <span className={`text-xs ${active ? "text-green-200" : "text-emerald-600"}`}>
-                        Normal
-                      </span>
-                    )}
-                  </div>
+                  {!closingDate && (
+                    <div className="flex items-center gap-1.5 mt-1">
+                      {zero > 0 ? (
+                        <span className={`text-xs flex items-center gap-1 ${active ? "text-red-200" : "text-red-500"}`}>
+                          <TrendingDown className="w-3 h-3" /> {zero} habis
+                        </span>
+                      ) : low > 0 ? (
+                        <span className={`text-xs ${active ? "text-yellow-200" : "text-orange-500"}`}>
+                          {low} rendah
+                        </span>
+                      ) : (
+                        <span className={`text-xs ${active ? "text-green-200" : "text-emerald-600"}`}>
+                          Normal
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </button>
               )
             })}
@@ -413,21 +417,22 @@ export default function StokPage() {
             </div>
           </div>
 
-          {/* Legend */}
-          <div className="flex items-center gap-5 text-xs text-slate-400 pl-1">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-sm bg-red-300" />
-              <span>Habis</span>
+          {!closingDate && (
+            <div className="flex items-center gap-5 text-xs text-slate-400 pl-1">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-sm bg-red-300" />
+                <span>Habis</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-sm bg-orange-300" />
+                <span>Stok rendah</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-sm bg-slate-200" />
+                <span>Normal</span>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-sm bg-orange-300" />
-              <span>Stok rendah</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-sm bg-slate-200" />
-              <span>Normal</span>
-            </div>
-          </div>
+          )}
 
           {activeLocationId === "Semua" && locations.length > PAGE_SIZE && (
             <p className="text-xs text-slate-500">
@@ -477,7 +482,7 @@ export default function StokPage() {
                             </div>
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-slate-800">{loc.name}</p>
-                              <p className="text-[11px] text-slate-500">{min == null ? "Minimum belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}</p>
+                              {!closingDate && <p className="text-[11px] text-slate-500">{min == null ? "Minimum belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}</p>}
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
@@ -513,7 +518,7 @@ export default function StokPage() {
                           {loc.name.replace("Outlet ", "").replace("Gudang ", "")}
                         </div>
                         <div className="mt-1 text-[10px] font-normal text-slate-500">
-                          Stok / Minimum
+                          {closingDate ? "Stok" : "Stok / Minimum"}
                         </div>
                       </th>
                     ))}
@@ -550,9 +555,11 @@ export default function StokPage() {
                                   <span className={`text-[13px] ${qtyColor(qty, min)}`}>
                                     {formatNumber(qty)}
                                   </span>
-                                  <span className={`text-[10px] ${min == null ? "text-slate-300" : "text-slate-400"}`}>
-                                    {min == null ? "Min. belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}
-                                  </span>
+                                  {!closingDate && (
+                                    <span className={`text-[10px] ${min == null ? "text-slate-300" : "text-slate-400"}`}>
+                                      {min == null ? "Min. belum diatur" : `Min. ${formatNumber(min)} ${item.unit}`}
+                                    </span>
+                                  )}
                                   <InfoDikunci qty={qty} dikunci={item.reservedByLocation[loc.id] ?? 0} tujuan={item.reservedForByLocation[loc.id] ?? []} />
                                 </div>
                               </td>

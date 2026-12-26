@@ -20,7 +20,7 @@ export const FOCUSED_MENU_GROUPS: readonly string[] = [
   "Kopi panas",
   "Kopi dingin",
   "Minuman",
-  "Tambahan di master",
+  "Tambahan",
 ]
 
 export function compareFocusedMenuGroups(a: string | null, b: string | null) {

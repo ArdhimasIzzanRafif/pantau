@@ -316,8 +316,6 @@ export default function MenuPage() {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("Semua")
   const focusedInventory = useFocusedInventoryDisplay()
-  const [showInactive, setShowInactive] = useState(false)
-  const activeOnly = focusedInventory && !showInactive
   const [menuPage, setMenuPage] = useState(1)
   const [menuPageSize, setMenuPageSize] = useState(LIST_PAGE_SIZE)
   const [showAllMenus, setShowAllMenus] = useState(false)
@@ -383,7 +381,7 @@ export default function MenuPage() {
   const fetchMenus = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
     const p = new URLSearchParams()
-    if (activeOnly) p.set("active", "true")
+    if (focusedInventory) p.set("active", "true")
     if (focusedInventory) p.set("grouped", "1")
     if (debouncedSearch)      p.set("search",   debouncedSearch)
     if (category !== "Semua") p.set("category", category)
@@ -403,7 +401,7 @@ export default function MenuPage() {
       }
     }
     setLoading(false)
-  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize, activeOnly, focusedInventory])
+  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize, focusedInventory])
 
   async function fetchMenuOptions() {
     const res = await fetch("/api/menu?minimal=1")
@@ -972,7 +970,7 @@ export default function MenuPage() {
     return ingredient ? ingredient.isTrackable : true
   }
 
-  const listedMenuOptions = activeOnly ? menuOptions.filter((menu) => menu.isActive) : menuOptions
+  const listedMenuOptions = focusedInventory ? menuOptions.filter((menu) => menu.isActive) : menuOptions
   const uniqueCategories = Array.from(new Set(listedMenuOptions.map((m) => m.category).filter(Boolean))) as string[]
   const allCategories = ["Semua", ...uniqueCategories.sort(focusedInventory ? compareFocusedMenuGroups : undefined)]
 
@@ -982,7 +980,7 @@ export default function MenuPage() {
         <div>
           <h1 className="text-2xl font-light text-slate-900 tracking-tight">Master Menu</h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            {listedMenuOptions.length} menu {activeOnly ? "aktif" : "terdaftar"}
+            {listedMenuOptions.length} menu {focusedInventory ? "aktif" : "terdaftar"}
           </p>
         </div>
         <button
@@ -997,28 +995,16 @@ export default function MenuPage() {
       </div>
 
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative min-w-0 flex-1 sm:max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              aria-label="Cari nama menu"
-              placeholder="Cari nama menu..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setMenuPage(1) }}
-              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-          {focusedInventory && (
-            <label className="flex w-fit shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-500">
-              <input type="checkbox" checked={showInactive} onChange={(event) => {
-                setShowInactive(event.target.checked)
-                setCategory("Semua")
-                setMenuPage(1)
-              }} className="h-4 w-4 accent-blue-600" />
-              Tampilkan menu nonaktif
-            </label>
-          )}
+        <div className="relative min-w-0 sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            aria-label="Cari nama menu"
+            placeholder="Cari nama menu..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setMenuPage(1) }}
+            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          />
         </div>
         <div className="space-y-2.5 border-t border-slate-100 pt-4">
           <p className="text-xs font-semibold text-slate-500">Kategori menu</p>

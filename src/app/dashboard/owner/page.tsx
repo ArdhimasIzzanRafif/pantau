@@ -331,26 +331,48 @@ export default function OwnerDashboard() {
 
         {/* Sidebar */}
         <div className="flex flex-col gap-4">
-          {/* Mini stat cards */}
-          <div className={`grid gap-3 ${focusedInventory ? "grid-cols-1 min-[360px]:grid-cols-3" : "grid-cols-2"}`}>
-            {stats && [
-              { label: "Outlet",     value: String(stats.activeLocations), icon: Store,         bg: "bg-blue-50",    iconBg: "bg-blue-600",    color: "text-blue-700"    },
-              { label: "Peringatan", value: String(stats.openAlertsCount),  icon: AlertTriangle, bg: "bg-orange-50",  iconBg: "bg-orange-500",  color: "text-orange-700"  },
-              { label: "Opname",     value: String(stats.opnamesCount),     icon: ClipboardCheck,bg: "bg-emerald-50", iconBg: "bg-emerald-500", color: "text-emerald-700" },
-              { label: "Est. Rugi",  value: stats.estimatedLoss > 0 ? formatRpShort(stats.estimatedLoss) : "—", icon: TrendingDown, bg: "bg-red-50", iconBg: "bg-red-500", color: "text-red-700" },
-            ].filter((stat) => !focusedInventory || stat.icon !== AlertTriangle).map((s) => {
-              const Icon = s.icon
-              return (
-                <div key={s.label} className={`${s.bg} rounded-2xl p-4 border border-slate-100`}>
-                  <div className={`w-7 h-7 ${s.iconBg} rounded-lg flex items-center justify-center mb-3`}>
-                    <Icon className="w-3.5 h-3.5 text-white" />
+          {stats && (
+            <section aria-labelledby="operational-summary" className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white lg:flex-1">
+              <h2 id="operational-summary" className="border-b border-slate-100 px-5 py-4 text-base font-semibold text-slate-800">
+                Ringkasan Operasional
+              </h2>
+              <dl className="flex flex-1 flex-col divide-y divide-slate-100 px-5">
+                {[
+                  { label: "Outlet", detail: "Lokasi aktif", value: stats.activeLocations, icon: Store, accent: "bg-blue-50 text-blue-700" },
+                  { label: "Peringatan", detail: "Belum terselesaikan", value: stats.openAlertsCount, icon: AlertTriangle, accent: "bg-amber-50 text-amber-700" },
+                  {
+                    label: "Opname",
+                    detail: "Menunggu peninjauan",
+                    value: stats.opnamesCount,
+                    icon: ClipboardCheck,
+                    accent: "bg-emerald-50 text-emerald-700",
+                  },
+                  {
+                    label: "Estimasi Rugi",
+                    detail: "Dari opname yang diajukan",
+                    value: stats.estimatedLoss > 0 ? formatRpShort(stats.estimatedLoss) : "—",
+                    icon: TrendingDown,
+                    accent: "bg-rose-50 text-rose-700",
+                  },
+                ].filter((metric) => !focusedInventory || metric.icon !== AlertTriangle).map(({ label, detail, value, icon: Icon, accent }) => (
+                  <div key={label} className="flex flex-1 items-center justify-between gap-3 py-3.5">
+                    <dt className="flex min-w-0 items-center gap-3">
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+                        <Icon aria-hidden="true" className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold leading-5 text-slate-800">{label}</span>
+                        <span className="mt-0.5 block text-xs leading-4 text-slate-500">{detail}</span>
+                      </span>
+                    </dt>
+                    <dd className={`shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums tracking-tight ${value === "—" ? "text-slate-400" : "text-slate-900"}`}>
+                      {value}
+                    </dd>
                   </div>
-                  <div className={`text-xl font-light tracking-tight ${s.color}`}>{s.value}</div>
-                  <div className="text-xs text-slate-500 mt-0.5 font-medium">{s.label}</div>
-                </div>
-              )
-            })}
-          </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           {!focusedInventory && (
             <div className="bg-white rounded-2xl border border-slate-200 flex-1 overflow-hidden">

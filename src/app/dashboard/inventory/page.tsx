@@ -491,7 +491,7 @@ export default function InventoryPage() {
       )}
 
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="relative min-w-0 lg:max-w-56">
+        <div className="relative min-w-0 sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
@@ -531,7 +531,7 @@ export default function InventoryPage() {
                 <thead>
                   <tr className="bg-slate-900">
                     <th className="text-left text-xs font-semibold text-slate-300 px-5 py-3.5">Nama Item</th>
-                    <th className="text-left text-xs font-semibold text-slate-300 px-5 py-3.5">SKU</th>
+                    <th className="min-w-28 px-5 py-3.5 text-left text-xs font-semibold text-slate-300">SKU</th>
                     <th className="text-left text-xs font-semibold text-slate-300 px-5 py-3.5">Kategori</th>
                     <th className="text-right text-xs font-semibold text-slate-300 px-5 py-3.5">Harga Pokok</th>
                     <th className="text-right text-xs font-semibold text-slate-300 px-5 py-3.5">Min Stok</th>
@@ -554,7 +554,7 @@ export default function InventoryPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-400 font-mono text-xs">{item.sku ?? "—"}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-700 [overflow-wrap:anywhere]">{item.sku ?? "—"}</td>
                       <td className="px-5 py-3.5">
                         {item.category ? (
                           <span className="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-medium">
@@ -688,7 +688,7 @@ export default function InventoryPage() {
                     <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
                       <div className="min-w-0">
                         <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">SKU</dt>
-                        <dd className="mt-1 truncate font-mono text-xs text-slate-700">{item.sku ?? "—"}</dd>
+                        <dd className="mt-1 font-mono text-xs text-slate-700 [overflow-wrap:anywhere]">{item.sku ?? "—"}</dd>
                       </div>
                       <div className="min-w-0">
                         <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Kategori</dt>

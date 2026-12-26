@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { denyUnlessCanEdit } from "@/lib/feature-access"
+import { compareFocusedMenuGroups } from "@/lib/focused-inventory-account"
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   // Mode ringan untuk dropdown/daftar kategori — tanpa resep & modifier bertingkat.
   const minimal = searchParams.get("minimal") === "1"
   const active = searchParams.get("active")
+  const grouped = searchParams.get("grouped") === "1"
   const scope: Prisma.InventoryItemWhereInput = {
     organizationId: user.organizationId,
     isMenuItem: true,
@@ -61,11 +63,36 @@ export async function GET(req: NextRequest) {
 
   if (pageParam === null) {
     const menus = await prisma.inventoryItem.findMany({ where, include, orderBy: [{ name: "asc" }, { id: "asc" }] })
+    if (grouped) menus.sort((a, b) => compareFocusedMenuGroups(a.category, b.category))
     return ok(menus)
   }
 
   const page = Math.max(1, Number(pageParam) || 1)
   const take = Math.min(100, Math.max(1, Number(searchParams.get("take") ?? 5)))
+
+  if (grouped) {
+    // Urutkan daftar ringan dahulu agar pengelompokan tetap benar lintas halaman.
+    const [ordered, totalAll] = await Promise.all([
+      prisma.inventoryItem.findMany({
+        where,
+        select: { id: true, category: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      }),
+      prisma.inventoryItem.count({ where: scope }),
+    ])
+    ordered.sort((a, b) => compareFocusedMenuGroups(a.category, b.category))
+    const pageIds = ordered.slice((page - 1) * take, page * take).map((menu) => menu.id)
+    const rows = await prisma.inventoryItem.findMany({
+      where: { ...where, id: { in: pageIds } },
+      include,
+    })
+    const byId = new Map(rows.map((menu) => [menu.id, menu]))
+    const items = pageIds.flatMap((id) => {
+      const menu = byId.get(id)
+      return menu ? [menu] : []
+    })
+    return ok({ items, total: ordered.length, page, pages: Math.ceil(ordered.length / take), totalAll })
+  }
 
   const [total, items, totalAll] = await Promise.all([
     prisma.inventoryItem.count({ where }),

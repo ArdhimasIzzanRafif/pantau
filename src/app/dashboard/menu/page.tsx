@@ -10,6 +10,7 @@ import { useConfirm } from "@/components/ui/use-confirm"
 import { useCanEdit, DISABLED_ACTION_CLASS, NO_EDIT_PERMISSION_TITLE } from "@/lib/use-can-edit"
 import { useLiveRefresh } from "@/lib/use-live-refresh"
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+import { compareFocusedMenuGroups, FOCUSED_MENU_GROUPS } from "@/lib/focused-inventory-account"
 import {
   Plus,
   Search,
@@ -383,6 +384,7 @@ export default function MenuPage() {
     if (!silent) setLoading(true)
     const p = new URLSearchParams()
     if (activeOnly) p.set("active", "true")
+    if (focusedInventory) p.set("grouped", "1")
     if (debouncedSearch)      p.set("search",   debouncedSearch)
     if (category !== "Semua") p.set("category", category)
     if (!showAllMenus) {
@@ -401,7 +403,7 @@ export default function MenuPage() {
       }
     }
     setLoading(false)
-  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize, activeOnly])
+  }, [debouncedSearch, category, showAllMenus, menuPage, menuPageSize, activeOnly, focusedInventory])
 
   async function fetchMenuOptions() {
     const res = await fetch("/api/menu?minimal=1")
@@ -972,7 +974,7 @@ export default function MenuPage() {
 
   const listedMenuOptions = activeOnly ? menuOptions.filter((menu) => menu.isActive) : menuOptions
   const uniqueCategories = Array.from(new Set(listedMenuOptions.map((m) => m.category).filter(Boolean))) as string[]
-  const allCategories = ["Semua", ...uniqueCategories.sort()]
+  const allCategories = ["Semua", ...uniqueCategories.sort(focusedInventory ? compareFocusedMenuGroups : undefined)]
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 sm:space-y-6">
@@ -1570,7 +1572,7 @@ export default function MenuPage() {
                         </div>
                         <div className="max-h-44 overflow-y-auto">
                           {(() => {
-                            const categories = Array.from(new Set([...MENU_CATEGORIES, ...uniqueCategories]))
+                            const categories = Array.from(new Set([...(focusedInventory ? FOCUSED_MENU_GROUPS : MENU_CATEGORIES), ...uniqueCategories]))
                             const shownCategories = categories.filter((c) => c.toLowerCase().includes(categorySearch.toLowerCase()))
                             const trimmed = categorySearch.trim()
                             const alreadyExists = categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())

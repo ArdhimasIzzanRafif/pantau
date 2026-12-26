@@ -28,6 +28,8 @@ function fmtDate(s: string) {
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+type SalesExport = "transaction" | "product"
+
 type POSShift = {
   id: string; shiftNumber: string
   totalSales: number; totalOrders: number
@@ -111,7 +113,7 @@ function RowLink({ href, children }: { href: string; children: React.ReactNode }
   )
 }
 
-function shiftHistoryParams(from: string, to: string, locationId: string) {
+function historyFilterParams(from: string, to: string, locationId: string) {
   const params = new URLSearchParams({ history: "1" })
   if (from) params.set("from", from)
   if (to) params.set("to", to)
@@ -192,6 +194,7 @@ function ExportCard({ title, desc, onDownload, downloading, disabled }: {
       </div>
       <button
         onClick={onDownload}
+        aria-label={`Download Excel ${title}`}
         disabled={disabled ?? downloading}
         className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
       >
@@ -279,8 +282,8 @@ export default function AuditPage() {
   const shiftLocation = selectedShiftLocation ?? shiftDefaults?.locationId ?? ""
   const [shiftPage, setShiftPage] = useState(1)
   const [shiftPages, setShiftPages] = useState(1)
-  const [shiftDownloading, setShiftDownloading] = useState(false)
-  const [shiftDownloadError, setShiftDownloadError] = useState("")
+  const [salesDownloading, setSalesDownloading] = useState<SalesExport | null>(null)
+  const [salesDownloadError, setSalesDownloadError] = useState("")
   const [trPage,  setTrPage]  = useState(1)
   const [trPages, setTrPages] = useState(1)
   const [opPage,  setOpPage]  = useState(1)
@@ -322,7 +325,7 @@ export default function AuditPage() {
     setError("")
     try {
       if (activeTab === "shift") {
-        const params = shiftHistoryParams(shiftFrom, shiftTo, shiftLocation)
+        const params = historyFilterParams(shiftFrom, shiftTo, shiftLocation)
         params.set("status", "CLOSED")
         params.set("page", String(page))
         const res = await fetch(`/api/pos/shifts?${params}`, { signal: controller.signal })
@@ -410,26 +413,29 @@ export default function AuditPage() {
     }
   }
 
-  async function exportClosedShifts() {
-    setShiftDownloading(true)
-    setShiftDownloadError("")
-    const params = shiftHistoryParams(shiftFrom, shiftTo, shiftLocation)
+  async function exportSales(type: SalesExport) {
+    setSalesDownloading(type)
+    setSalesDownloadError("")
+    const params = historyFilterParams(shiftFrom, shiftTo, shiftLocation)
+    params.set("type", type)
+    params.set("format", "xlsx")
     try {
-      const res = await fetch(`/api/pos/shifts/export?${params}`)
+      const res = await fetch(`/api/pos/sales-history?${params}`)
       if (!res.ok) {
         const data = await res.json().catch(() => null)
-        throw new Error(data?.error ?? "Unduhan tutup shift gagal. Silakan coba lagi.")
+        throw new Error(data?.error ?? "Unduhan penjualan gagal. Silakan coba lagi.")
       }
       const url = URL.createObjectURL(await res.blob())
       const link = document.createElement("a")
       link.href = url
-      link.download = `tutup_shift_${shiftFrom || "awal"}_sd_${shiftTo || "akhir"}.xlsx`
+      link.download = res.headers.get("Content-Disposition")?.match(/filename="(.+?)"/)?.[1]
+        ?? `riwayat_penjualan_${type}.xlsx`
       link.click()
       URL.revokeObjectURL(url)
     } catch (error) {
-      setShiftDownloadError(error instanceof Error ? error.message : "Unduhan tutup shift gagal. Silakan coba lagi.")
+      setSalesDownloadError(error instanceof Error ? error.message : "Unduhan penjualan gagal. Silakan coba lagi.")
     } finally {
-      setShiftDownloading(false)
+      setSalesDownloading(null)
     }
   }
 
@@ -532,18 +538,23 @@ export default function AuditPage() {
             onReset={() => { setShiftFrom(""); setShiftTo(""); setShiftLocation("") }}
             count={count}
           />
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={exportClosedShifts}
-              disabled={loading || Boolean(error) || shiftDownloading || count === 0}
-              className="flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-            >
-              <Download className="h-4 w-4" />
-              {shiftDownloading ? "Mengunduh..." : "Unduh Excel Tutup Shift"}
-            </button>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ExportCard
+              title="Riwayat Penjualan"
+              desc="Rincian setiap transaksi lengkap dengan produk, harga, dan metode bayar"
+              onDownload={() => exportSales("transaction")}
+              downloading={salesDownloading === "transaction"}
+              disabled={salesDownloading !== null}
+            />
+            <ExportCard
+              title="Per Produk"
+              desc="Produk mana yang paling laku dan berapa total omzetnya"
+              onDownload={() => exportSales("product")}
+              downloading={salesDownloading === "product"}
+              disabled={salesDownloading !== null}
+            />
           </div>
-          {shiftDownloadError && <p role="alert" className="text-sm text-red-700">{shiftDownloadError}</p>}
+          {salesDownloadError && <p role="alert" className="text-sm text-red-700">{salesDownloadError}</p>}
         </>
       )}
 

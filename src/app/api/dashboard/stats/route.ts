@@ -7,7 +7,7 @@ export async function GET() {
 
   const orgId = user.organizationId
 
-  const [activeLocations, openAlerts, recentOpnames, pendingTransfers] = await Promise.all([
+  const [activeLocations, openAlerts, recentOpnames, pendingTransfers, completedOpnamesCount] = await Promise.all([
     prisma.location.count({ where: { organizationId: orgId, isActive: true } }),
     prisma.alert.findMany({
       where: { organizationId: orgId, isResolved: false },
@@ -26,6 +26,9 @@ export async function GET() {
     }),
     prisma.stockTransfer.count({
       where: { organizationId: orgId, status: "SENT" },
+    }),
+    prisma.stockOpname.count({
+      where: { organizationId: orgId, status: "REVIEWED" },
     }),
   ])
 
@@ -83,5 +86,6 @@ export async function GET() {
     pendingTransfers,
     estimatedLoss: totalLoss,
     opnamesCount: recentOpnames.length,
+    completedOpnamesCount,
   })
 }

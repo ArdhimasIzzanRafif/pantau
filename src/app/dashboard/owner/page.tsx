@@ -20,7 +20,7 @@ type Stats = {
   openAlertsCount: number
   criticalAlertsCount: number
   estimatedLoss: number
-  opnamesCount: number
+  completedOpnamesCount: number
 }
 
 type Alert = {
@@ -341,9 +341,9 @@ export default function OwnerDashboard() {
                   { label: "Outlet", detail: "Lokasi aktif", value: stats.activeLocations, icon: Store, accent: "bg-blue-50 text-blue-700" },
                   { label: "Peringatan", detail: "Belum terselesaikan", value: stats.openAlertsCount, icon: AlertTriangle, accent: "bg-amber-50 text-amber-700" },
                   {
-                    label: "Opname",
-                    detail: "Menunggu peninjauan",
-                    value: stats.opnamesCount,
+                    label: "Riwayat Opname",
+                    detail: "Opname selesai",
+                    value: stats.completedOpnamesCount,
                     icon: ClipboardCheck,
                     accent: "bg-emerald-50 text-emerald-700",
                   },

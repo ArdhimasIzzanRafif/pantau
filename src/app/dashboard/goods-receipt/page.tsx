@@ -21,6 +21,9 @@ import { useConfirm } from "@/components/ui/use-confirm"
 import { putuskanTautanPenerimaan } from "@/lib/purchase-receipt-link"
 import { PesananSupplierCard, sisaTerkonfirmasi, tombolSekunder, type PesananSupplier } from "@/components/purchase-order-card"
 
+const IMPORTED_RECEIPT_NOTE =
+  "Penerimaan dari paket sumber baru. Nomor surat jalan, batch dan masa kedaluwarsa tidak dicantumkan pada sumber."
+
 type Location = { id: string; name: string }
 type SupplierOption = {
   id: string
@@ -1880,7 +1883,7 @@ export default function GoodsReceiptPage() {
                       </button>
                     </div>
                   )}
-                  {r.notes && (
+                  {r.notes && r.notes.trim() !== IMPORTED_RECEIPT_NOTE && (
                     <div className="mt-2 break-words rounded-lg bg-slate-50 px-3 py-2 text-xs italic leading-relaxed text-slate-400">{r.notes}</div>
                   )}
                 </div>

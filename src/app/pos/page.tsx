@@ -149,7 +149,6 @@ type Order = {
   orderNumber: string
   orderType: string
   tableNumber: string | null
-  customerName: string | null
   status: string
   subtotal: number
   discountAmount: number
@@ -167,7 +166,6 @@ type HeldOrder = {
   id: string
   orderNumber: string
   tableNumber: string | null
-  customerName: string | null
   guestSessionId: string | null
   items: { id: string; name: string; price: number; qty: number; discount: number; subtotal: number; notes: string | null; menuItemId: string | null; modifiers: { groupName: string; optionName: string; price: number }[] }[]
   total: number
@@ -182,7 +180,6 @@ type QrOrder = {
   id: string
   orderNumber: string
   tableNumber: string | null
-  customerName: string | null
   guestSessionId: string | null
   total: number
   createdAt: string
@@ -331,7 +328,6 @@ export default function POSPage() {
   const cartRef = useRef<CartItem[]>([])
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN")
   const [tableNumber, setTableNumber] = useState("")
-  const [customerName, setCustomerName] = useState("")
   const [discount, setDiscount] = useState({ type: "PERCENT" as "PERCENT" | "AMOUNT", value: 0, label: "", ruleId: null as string | null })
   const [taxPercent] = useState(0)
   const [cartNoteId, setCartNoteId] = useState<string | null>(null)
@@ -352,7 +348,6 @@ export default function POSPage() {
   // Masa tenang: transaksi ditahan beberapa detik setelah opname disimpan.
   const [cooldownLeft, setCooldownLeft] = useState(0)
   const [tableErr, setTableErr] = useState(false)
-  const [nameErr, setNameErr] = useState(false)
   const [receiptLogoUrl, setReceiptLogoUrl] = useState<string | null>(null)
   const [receiptWifiName, setReceiptWifiName] = useState<string | null>(null)
   const [receiptWifiPassword, setReceiptWifiPassword] = useState<string | null>(null)
@@ -415,7 +410,7 @@ export default function POSPage() {
     setHoldToast(
       unseenOrders.length > 1
         ? `${unseenOrders.length} pesanan QR baru masuk`
-        : `Pesanan QR baru · ${formatTableLabel(newest.tableNumber)} · ${newest.customerName ?? "Pelanggan"}`
+        : `Pesanan QR baru · ${formatTableLabel(newest.tableNumber)}`
     )
     const timerId = window.setTimeout(() => setHoldToast(null), 4_000)
     return () => window.clearTimeout(timerId)
@@ -911,6 +906,10 @@ export default function POSPage() {
 
   async function handleHold() {
     if (!selectedLocation || cart.length === 0 || !shift) return
+    if (orderType === "DINE_IN" && !tableNumber.trim()) {
+      setTableErr(true)
+      return
+    }
     setHoldingOrder(true)
     try {
       const res = await fetch("/api/pos/orders", {
@@ -920,8 +919,7 @@ export default function POSPage() {
           locationId: selectedLocation.id,
           shiftId: shift.id,
           orderType,
-          tableNumber: orderType === "DINE_IN" ? tableNumber || null : null,
-          customerName: customerName || null,
+          tableNumber: orderType === "DINE_IN" ? tableNumber.trim() || null : null,
           items: cart.map((c) => ({
             menuItemId: c.productId,
             name: c.name,
@@ -968,11 +966,10 @@ export default function POSPage() {
       return
     }
     if (orderType === "DINE_IN" && !batchHeldIds.length && !heldOrderId) {
-      const tErr = !tableNumber.trim()
-      const nErr = !customerName.trim()
-      if (tErr) setTableErr(true)
-      if (nErr) setNameErr(true)
-      if (tErr || nErr) return
+      if (!tableNumber.trim()) {
+        setTableErr(true)
+        return
+      }
     }
     if (paymentMethod === "CASH" && cashAmountNum < chargeTotal) return
     if (paymentMethod === "QRIS" && !qrisImageUrl) {
@@ -1020,8 +1017,7 @@ export default function POSPage() {
             locationId: selectedLocation.id,
             shiftId: shift?.id ?? null,
             orderType,
-            tableNumber: orderType === "DINE_IN" ? tableNumber || null : null,
-            customerName: customerName || null,
+            tableNumber: orderType === "DINE_IN" ? tableNumber.trim() || null : null,
             items: cart.map((c) => ({
               menuItemId: c.productId,
               name: c.name,
@@ -1091,7 +1087,6 @@ export default function POSPage() {
         ...(lastOrder.paidAt ? [`Waktu: ${new Date(lastOrder.paidAt).toLocaleString("id-ID")}`] : []),
         ...(lastOrder.cashier?.name ? [`Kasir: ${lastOrder.cashier.name}`] : []),
         ...(lastOrder.tableNumber ? [`Meja: ${lastOrder.tableNumber}`] : []),
-        ...(lastOrder.customerName ? [`Pelanggan: ${lastOrder.customerName}`] : []),
         `--------------------------------`,
         ...lastOrder.items.flatMap((i) => [
           formatReceiptLine(`${i.qty}x ${i.name}`, formatRp(i.subtotal)),
@@ -1140,9 +1135,7 @@ export default function POSPage() {
     paymentRequest.current = null
     setCart([])
     setTableNumber("")
-    setCustomerName("")
     setTableErr(false)
-    setNameErr(false)
     setDiscount({ type: "PERCENT", value: 0, label: "", ruleId: null })
     setPaymentMethod("CASH")
     setCashAmount("")
@@ -1198,11 +1191,10 @@ export default function POSPage() {
   const openPaymentModal = () => {
     if (cart.length === 0) return
     if (orderType === "DINE_IN" && !batchHeldIds.length && !heldOrderId) {
-      const tErr = !tableNumber.trim()
-      const nErr = !customerName.trim()
-      if (tErr) setTableErr(true)
-      if (nErr) setNameErr(true)
-      if (tErr || nErr) return
+      if (!tableNumber.trim()) {
+        setTableErr(true)
+        return
+      }
     }
     setCashAmount("")
     setShowPaymentModal(true)
@@ -1997,30 +1989,20 @@ export default function POSPage() {
               ))}
             </div>
 
-            <div className="flex flex-col gap-2">
-              {orderType === "DINE_IN" && (
-                <div>
-                  <input
-                    type="text"
-                    placeholder="No. Meja *"
-                    value={tableNumber}
-                    onChange={(e) => { setTableNumber(e.target.value); setTableErr(false) }}
-                    className={`w-full px-3 py-2 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 border ${tableErr ? "border-red-400 bg-red-50 placeholder:text-red-400" : "border-slate-200"}`}
-                  />
-                  {tableErr && <p className="text-xs text-red-500 mt-1 ml-1">Nomor meja wajib diisi</p>}
-                </div>
-              )}
+            {orderType === "DINE_IN" && (
               <div>
                 <input
                   type="text"
-                  placeholder={orderType === "DINE_IN" ? "Nama pelanggan *" : "Nama pelanggan"}
-                  value={customerName}
-                  onChange={(e) => { setCustomerName(e.target.value); setNameErr(false) }}
-                  className={`w-full px-3 py-2 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 border ${nameErr && orderType === "DINE_IN" ? "border-red-400 bg-red-50 placeholder:text-red-400" : "border-slate-200"}`}
+                  placeholder="No. Meja *"
+                  value={tableNumber}
+                  aria-required="true"
+                  aria-invalid={tableErr}
+                  onChange={(e) => { setTableNumber(e.target.value); setTableErr(false) }}
+                  className={`w-full px-3 py-2 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 border ${tableErr ? "border-red-400 bg-red-50 placeholder:text-red-400" : "border-slate-200"}`}
                 />
-                {nameErr && orderType === "DINE_IN" && <p className="text-xs text-red-500 mt-1 ml-1">Nama pelanggan wajib diisi</p>}
+                {tableErr && <p className="text-xs text-red-500 mt-1 ml-1">Nomor meja wajib diisi</p>}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Hanya daftar item dan pengaturan diskon yang bergulir. Ringkasan
@@ -2824,7 +2806,6 @@ export default function POSPage() {
           setBatchHeldIds([])
           setHeldPayTotal(Number(held.total))
           if (held.tableNumber) setTableNumber(held.tableNumber)
-          if (held.customerName) setCustomerName(held.customerName)
           if (Number(held.discountValue) > 0) {
             setDiscount({ type: (held.discountType ?? "PERCENT") as "PERCENT" | "AMOUNT", value: Number(held.discountValue), label: held.discountLabel ?? "", ruleId: null })
           }
@@ -2851,7 +2832,6 @@ export default function POSPage() {
           setBatchHeldIds(orders.map(o => o.id))
           setHeldPayTotal(orders.reduce((s, o) => s + Number(o.total), 0))
           if (orders[0].tableNumber) setTableNumber(orders[0].tableNumber)
-          if (orders[0].customerName) setCustomerName(orders[0].customerName)
           setPaymentMethod("CASH")
           setPayError(null)
           setShowHeldModal(false)
@@ -2894,9 +2874,7 @@ export default function POSPage() {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-bold text-slate-900 text-sm">{formatTableLabel(orders[0].tableNumber)}</span>
-                                {[...new Set(orders.map(o => o.customerName).filter((n): n is string => Boolean(n)))].map((name) => (
-                                  <span key={name} className="text-xs bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded-full">{name}</span>
-                                ))}
+                                <span className="text-xs text-slate-500">{orders[0].orderNumber}</span>
                                 {orders.length > 1 && (
                                   <span className="text-xs bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">{orders.length} pesanan</span>
                                 )}
@@ -2921,7 +2899,7 @@ export default function POSPage() {
                                 <div key={o.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
                                   <div className="min-w-0">
                                     <p className="text-xs font-semibold text-slate-700 truncate">
-                                      {o.customerName ?? "Pelanggan"} · {formatRp(Number(o.total))}
+                                      {o.orderNumber} · {formatRp(Number(o.total))}
                                     </p>
                                     <p className="text-[11px] text-slate-400 truncate">
                                       {o.items.map(i => `${i.qty}× ${i.name}`).join(", ")}
@@ -2962,7 +2940,7 @@ export default function POSPage() {
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <div>
                             <div className="font-semibold text-slate-900 text-sm">
-                              {held.customerName ?? "Takeaway"}
+                              {held.orderNumber}
                             </div>
                             <div className="text-xs text-slate-400 mt-0.5">
                               {new Date(held.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
@@ -3084,7 +3062,7 @@ export default function POSPage() {
                                 ) : (
                                   <span className="bg-slate-200 text-slate-600 text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0">Tanpa Meja</span>
                                 )}
-                                <span className="font-semibold text-slate-800 text-sm truncate">{o.customerName ?? "Pelanggan"}</span>
+                                <span className="font-semibold text-slate-800 text-sm truncate">{o.orderNumber}</span>
                               </div>
                               <span className="font-black text-slate-900 text-sm shrink-0">{formatRp(Number(o.total))}</span>
                             </div>
@@ -3176,7 +3154,6 @@ export default function POSPage() {
           `No. Struk: ${lastOrder.orderNumber}`,
           lastOrder.paidAt ? new Date(lastOrder.paidAt).toLocaleString("id-ID") : "",
           ...(lastOrder.tableNumber ? [`Meja: ${lastOrder.tableNumber}`] : []),
-          ...(lastOrder.customerName ? [`Pelanggan: ${lastOrder.customerName}`] : []),
           `--------------------------------`,
           ...lastOrder.items.map((i) => `${i.qty}x ${i.name}${" ".repeat(Math.max(1, 24 - i.name.length - String(i.qty).length))}${formatRp(i.subtotal)}`),
           `--------------------------------`,
@@ -3224,7 +3201,6 @@ export default function POSPage() {
                   <div>{lastOrder.paidAt ? new Date(lastOrder.paidAt).toLocaleString("id-ID") : ""}</div>
                   {lastOrder.cashier?.name && <div>Kasir: {lastOrder.cashier.name}</div>}
                   {lastOrder.tableNumber && <div>Meja: {lastOrder.tableNumber}</div>}
-                  {lastOrder.customerName && <div>Pelanggan: {lastOrder.customerName}</div>}
                 </div>
 
                 <div className="border-t border-dashed border-slate-300 my-3" />

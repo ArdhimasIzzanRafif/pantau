@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const transaction = type === "transaction"
     const rows = transaction ? salesTransactionRows(orders) : salesProductRows(orders)
     const headers = transaction ? [
-      "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Nama Pelanggan", "Produk", "Catatan Tambahan", "Modifier", "Opsi Tambahan",
+      "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Produk", "Catatan Tambahan", "Modifier", "Opsi Tambahan",
       "Jumlah Produk", "Harga Per Produk", "Harga Modifier per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi",
       "Total Transaksi", "Status", "Metode Pembayaran", "No. Referensi",
     ] : ["Nama Produk", "Jumlah Terjual (Unit)", "Subtotal Produk"]

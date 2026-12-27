@@ -1,7 +1,7 @@
 import { salesCashier, salesTransactionRows, type SalesHistoryOrder } from "./sales-history"
 
 export const shiftTransactionHeaders = [
-  "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Nama Pelanggan",
+  "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir",
   "Produk", "Catatan Tambahan", "Modifier", "Opsi Tambahan", "Jumlah Produk", "Jumlah Dibatalkan",
   "Harga Per Produk", "Harga Modifier per Produk", "Subtotal", "Tipe Harga", "Diskon Produk",
   "Tipe Diskon Produk", "Diskon Transaksi", "Tipe Diskon Transaksi", "Redeem Poin", "Pajak",

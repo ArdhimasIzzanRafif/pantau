@@ -69,7 +69,6 @@ export function salesTransactionRows(orders: SalesHistoryOrder[]) {
       "Jam": time,
       "Nama Outlet": order.location.name,
       "Nama Kasir": salesCashier(order),
-      "Nama Pelanggan": order.customerName ?? "",
       "Produk": item.name,
       "Catatan Tambahan": item.notes ?? "",
       "Modifier": item.modifiers.filter(m => Number(m.price) !== 0).map(m => m.optionName.match(/\(([A-Z0-9-]+)\)$/)?.[1] ?? m.optionName).join(", "),

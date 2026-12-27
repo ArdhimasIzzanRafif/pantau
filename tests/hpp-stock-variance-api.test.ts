@@ -108,6 +108,45 @@ test("HPP POS resep + modifier, filter, snapshot, status, dan Excel memakai angk
     assert.equal(incomplete.summary.unvaluedVarianceItems, 1)
     assert.equal(incomplete.summary.stockVariance, 1_500, "missing snapshot must not use the current master price")
     assert.equal(incomplete.summary.variancePercentage, null)
+
+    // Monthly accumulation includes the entire completed cycle across the
+    // month boundary, and excludes sales that have not yet been counted.
+    const addSale = async (number: string, paidAt: string, cost: number, complete = true) => {
+      await db.pOSOrder.create({ data: {
+        organizationId: org.id, locationId: outlet.id, orderNumber: number,
+        status: "PAID", subtotal: cost * 2, total: cost * 2,
+        paidAt: new Date(paidAt), cogsAmount: cost, cogsComplete: complete,
+      } })
+    }
+    await addSale("CARRY-OVER-HPP", "2026-11-29T12:00:00+07:00", 500)
+    await addSale("FIRST-CYCLE-HPP", "2026-12-01T12:00:00+07:00", 1_000)
+    await addSale("NEXT-CYCLE-HPP", "2026-12-06T12:00:00+07:00", 2_000)
+    await addSale("UNCOUNTED-HPP", "2026-12-20T12:00:00+07:00", 9_999, false)
+    const completeCycle = async (periodStart: string, periodEnd: string, loss: number) => {
+      await db.stockOpname.create({ data: {
+        organizationId: org.id, locationId: outlet.id, status: "REVIEWED",
+        periodStart: new Date(periodStart), periodEnd: new Date(periodEnd),
+        items: { create: { itemId: beef.id, systemQty: 2, physicalQty: 1, difference: -1, unitCostSnapshot: loss, absoluteVarianceValue: loss } },
+      } })
+    }
+    await completeCycle("2026-11-29T00:00:00+07:00", "2026-12-05T23:59:59+07:00", 150)
+    const monthlyUrl = `${base}/api/reports/hpp-stock-variance?from=2026-12-01&to=2026-12-31&basis=opname`
+    const readMonthly = async () => {
+      const response = await fetch(monthlyUrl, { headers })
+      assert.equal(response.status, 200)
+      return await response.json() as HppStockVarianceReport
+    }
+    const firstCycle = await readMonthly()
+    assert.equal(firstCycle.summary.opnameCount, 1)
+    assert.equal(firstCycle.summary.cogs, 1_500)
+    assert.equal(firstCycle.summary.incompleteCogsOrders, 0)
+    assert.equal(firstCycle.summary.variancePercentage, 10)
+    await completeCycle("2026-12-06T00:00:00+07:00", "2026-12-12T23:59:59+07:00", 100)
+    const accumulated = await readMonthly()
+    assert.equal(accumulated.summary.opnameCount, 2)
+    assert.equal(accumulated.summary.cogs, 3_500)
+    assert.equal(accumulated.summary.stockVariance, 250)
+    assert.ok(Math.abs(accumulated.summary.variancePercentage! - 250 / 3_500 * 100) < 1e-10)
   } finally {
     try {
       if (organizationId) await deleteOrganizationData(db, organizationId)

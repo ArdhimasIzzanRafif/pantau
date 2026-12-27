@@ -4,7 +4,8 @@ import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
 
 import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
 import { formatNumber } from "@/lib/utils"
-import { useCallback, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import * as Select from "@radix-ui/react-select"
 import { AppDatePicker } from "@/components/ui/app-date-picker"
@@ -44,8 +45,14 @@ function formatPercent(value: number | null | undefined) {
 }
 
 export default function HppStockVarianceReportPage() {
+  return <Suspense fallback={<div className="py-12 text-center text-sm text-slate-400">Memuat laporan…</div>}><HppStockVarianceReportContent /></Suspense>
+}
+
+function HppStockVarianceReportContent() {
   const today = jakartaToday()
-  const defaults = useFocusedInventoryDisplay() ? FOCUSED_INVENTORY_PERIOD : null
+  const completedPeriodsOnly = useSearchParams().get("basis") === "opname"
+  const focusedInventory = useFocusedInventoryDisplay()
+  const defaults = focusedInventory && !completedPeriodsOnly ? FOCUSED_INVENTORY_PERIOD : null
   const [selectedFrom, setFrom] = useState<string | null>(null)
   const [selectedTo, setTo] = useState<string | null>(null)
   const [selectedLocation, setLocationId] = useState<string | null>(null)
@@ -68,6 +75,7 @@ export default function HppStockVarianceReportPage() {
     setLoading(true)
     setError("")
     const params = new URLSearchParams({ from, to })
+    if (completedPeriodsOnly) params.set("basis", "opname")
     if (locationId) params.set("locationId", locationId)
     try {
       const response = await fetch(`/api/reports/hpp-stock-variance?${params}`, { cache: "no-store" })
@@ -80,7 +88,7 @@ export default function HppStockVarianceReportPage() {
     } finally {
       setLoading(false)
     }
-  }, [from, to, locationId])
+  }, [from, to, locationId, completedPeriodsOnly])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => { void loadReport() }, 0)
@@ -93,6 +101,7 @@ export default function HppStockVarianceReportPage() {
     setError("")
     try {
       const params = new URLSearchParams({ ...report.period, format: "xlsx" })
+      if (completedPeriodsOnly) params.set("basis", "opname")
       if (locationId) params.set("locationId", locationId)
       const response = await fetch(`/api/reports/hpp-stock-variance?${params}`, { cache: "no-store" })
       if (!response.ok) throw new Error("Ekspor laporan gagal. Coba lagi.")
@@ -127,7 +136,7 @@ export default function HppStockVarianceReportPage() {
             <ArrowLeft className="h-4 w-4" /> Dashboard
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Biaya Bahan & Selisih Stok</h1>
-          <p className="mt-1 text-sm text-slate-500">Lihat penjualan, biaya bahan, dan hasil cek stok setiap outlet.</p>
+          <p className="mt-1 text-sm text-slate-500">{completedPeriodsOnly ? "Akumulasi penjualan, biaya bahan, dan selisih selama periode opname yang selesai pada tanggal filter." : "Lihat penjualan, biaya bahan, dan hasil cek stok setiap outlet."}</p>
         </div>
       </div>
 
@@ -249,7 +258,7 @@ export default function HppStockVarianceReportPage() {
               {loading ? (
                 <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-400">Memuat laporan…</td></tr>
               ) : !report?.locations.length ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-400">Belum ada outlet.</td></tr>
+                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-400">{completedPeriodsOnly ? "Belum ada opname selesai pada periode ini." : "Belum ada outlet."}</td></tr>
               ) : report.locations.map((row) => (
                 <tr key={row.locationId} className="hover:bg-slate-50/70">
                   <td className="px-5 py-4">

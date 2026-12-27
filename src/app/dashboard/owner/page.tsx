@@ -48,6 +48,7 @@ type HppSummary = {
   stockVariance: number
   variancePercentage: number | null
   incompleteCogsOrders: number
+  opnameCount: number
 }
 
 function initialChartRange(): ChartDateRange {
@@ -121,7 +122,7 @@ export default function OwnerDashboard() {
       const jakartaToday = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
       }).format(new Date())
-      const reportParams = new URLSearchParams({ from: `${jakartaToday.slice(0, 7)}-01`, to: jakartaToday })
+      const reportParams = new URLSearchParams({ from: `${jakartaToday.slice(0, 7)}-01`, to: jakartaToday, basis: "opname" })
       const [statsRes, alertsRes, hppRes] = await Promise.all([
         fetch("/api/dashboard/stats"),
         focusedInventory ? null : fetch("/api/alerts?resolved=false"),
@@ -253,14 +254,14 @@ export default function OwnerDashboard() {
 
       {/* ── HPP & selisih bulan berjalan ── */}
       <Link
-        href="/dashboard/reports/hpp-stock-variance"
+        href="/dashboard/reports/hpp-stock-variance?basis=opname"
         className="group grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center sm:gap-6"
       >
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white"><ChartColumn className="h-5 w-5" /></div>
           <div>
             <div className="font-semibold text-slate-800">Biaya Bahan & Selisih Bulan Ini</div>
-            <div className="text-xs text-slate-400">Klik untuk rincian per outlet dan periode</div>
+            <div className="text-xs text-slate-400">{hppSummary ? `${hppSummary.opnameCount} opname selesai · Biaya bahan selama periode opname` : "Berdasarkan periode opname selesai"}</div>
           </div>
         </div>
         <div className="flex items-center gap-2 sm:block sm:text-right">

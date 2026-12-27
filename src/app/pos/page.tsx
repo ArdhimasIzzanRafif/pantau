@@ -2014,7 +2014,7 @@ export default function POSPage() {
               <div>
                 <input
                   type="text"
-                  placeholder="No. Meja *"
+                  placeholder="No. Meja"
                   value={tableNumber}
                   aria-required="true"
                   aria-invalid={tableErr}

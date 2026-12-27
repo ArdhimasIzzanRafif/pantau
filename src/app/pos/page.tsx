@@ -3218,7 +3218,7 @@ export default function POSPage() {
 
                 {/* Meta */}
                 <div className="text-xs text-slate-500 space-y-0.5 text-center">
-                  <div className="font-semibold text-slate-700">{lastOrder.orderNumber}</div>
+                  <div className="font-semibold text-slate-700 break-words">No. Struk: {lastOrder.orderNumber}</div>
                   <div>{lastOrder.paidAt ? new Date(lastOrder.paidAt).toLocaleString("id-ID") : ""}</div>
                   {lastOrder.cashier?.name && <div>Kasir: {lastOrder.cashier.name}</div>}
                   {lastOrder.tableNumber && <div>Meja: {lastOrder.tableNumber}</div>}

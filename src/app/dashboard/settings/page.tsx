@@ -28,6 +28,7 @@ export default function SettingsPage() {
   const profileInputRef = useRef<HTMLInputElement>(null)
 
 
+  const [receiptPreviewNumber, setReceiptPreviewNumber] = useState("ORD-0042")
   const [receiptLogo, setReceiptLogo]       = useState<string | null>(null)
   const [receiptWifiName, setReceiptWifiName] = useState("")
   const [receiptWifiPassword, setReceiptWifiPassword] = useState("")
@@ -141,7 +142,7 @@ export default function SettingsPage() {
           name: session.user.name ?? "",
         })
       }
-      fetch("/api/organization").then((r) => r.ok ? r.json() : null).then((d) => {
+      fetch("/api/organization?receiptPreview=1").then((r) => r.ok ? r.json() : null).then((d) => {
         if (!d) return
         setForm((prev) => ({
           ...prev,
@@ -150,6 +151,7 @@ export default function SettingsPage() {
         }))
         if (d.qrisImageUrl) setQrisUrl(d.qrisImageUrl)
         setQrisPayloadSaved(!!d.qrisPayload)
+        setReceiptPreviewNumber(d.receiptPreviewNumber ?? "ORD-0042")
         setReceiptLogo(d.receiptLogoUrl ?? null)
         setReceiptWifiName(d.receiptWifiName ?? "")
         setReceiptWifiPassword(d.receiptWifiPassword ?? "")
@@ -651,7 +653,7 @@ export default function SettingsPage() {
 
                   {/* Meta */}
                   <div className="text-center text-slate-500 space-y-0.5">
-                    <div className="font-semibold text-slate-700">#ORD-0042</div>
+                    <div className="font-semibold text-slate-700 break-words">No. Struk: {receiptPreviewNumber}</div>
                     <div>30 Jun 2026, 10:45</div>
                     <div>Kasir: Demo User</div>
                   </div>

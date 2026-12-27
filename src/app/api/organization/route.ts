@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db"
+import { previewFocusedReceiptNumber } from "@/lib/pos-receipt-number"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await requireAuth()
   if (isResponse(user)) return user
 
@@ -13,8 +14,12 @@ export async function GET() {
     prisma.user.findUnique({ where: { id: user.id }, select: { name: true, image: true } }),
   ])
   if (!org) return err("Organisasi tidak ditemukan", 404)
+  const receiptPreviewNumber = new URL(req.url).searchParams.get("receiptPreview") === "1"
+    ? await previewFocusedReceiptNumber(prisma, user.organizationId)
+    : null
   return ok({
     ...org,
+    ...(receiptPreviewNumber && { receiptPreviewNumber }),
     businessName: org.name,
     userName: dbUser?.name ?? null,
     userImage: dbUser?.image ?? null,

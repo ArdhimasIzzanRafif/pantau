@@ -2,7 +2,7 @@
 
 import { PeriodSources } from "@/components/history-sources"
 import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
-import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+import { useFocusedInventoryPeriod } from "@/lib/use-focused-inventory-display"
 
 import { formatNumber } from "@/lib/utils"
 import { useState, useEffect } from "react"
@@ -66,8 +66,8 @@ function InfoDikunci({ qty, dikunci, tujuan }: { qty: number; dikunci: number; t
 }
 
 export default function StokPage() {
-  const focusedInventory = useFocusedInventoryDisplay()
-  const closingDate = focusedInventory ? FOCUSED_INVENTORY_PERIOD.to : null
+  const focusedPeriod = useFocusedInventoryPeriod()
+  const closingDate = focusedPeriod?.to ?? null
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [balances, setBalances] = useState<StockBalance[]>([])
@@ -77,8 +77,8 @@ export default function StokPage() {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("Semua")
   const [selectedLocationId, setActiveLocationId] = useState<string | null>(null)
-  const activeLocationId = selectedLocationId ?? (closingDate && locations.some((location) => location.id === FOCUSED_INVENTORY_PERIOD.locationId)
-    ? FOCUSED_INVENTORY_PERIOD.locationId
+  const activeLocationId = selectedLocationId ?? (focusedPeriod && locations.some((location) => location.id === focusedPeriod.locationId)
+    ? focusedPeriod.locationId
     : "Semua")
   const [locationSearch, setLocationSearch] = useState("")
   const [locationPage, setLocationPage] = useState(1)

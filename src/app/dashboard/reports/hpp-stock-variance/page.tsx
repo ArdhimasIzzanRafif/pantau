@@ -1,8 +1,7 @@
 "use client"
 
-import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
 
-import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+import { useFocusedInventoryPeriod } from "@/lib/use-focused-inventory-display"
 import { formatNumber } from "@/lib/utils"
 import { Suspense, useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
@@ -51,8 +50,8 @@ export default function HppStockVarianceReportPage() {
 function HppStockVarianceReportContent() {
   const today = jakartaToday()
   const completedPeriodsOnly = useSearchParams().get("basis") === "opname"
-  const focusedInventory = useFocusedInventoryDisplay()
-  const defaults = focusedInventory && !completedPeriodsOnly ? FOCUSED_INVENTORY_PERIOD : null
+  const focusedPeriod = useFocusedInventoryPeriod()
+  const defaults = completedPeriodsOnly ? null : focusedPeriod
   const [selectedFrom, setFrom] = useState<string | null>(null)
   const [selectedTo, setTo] = useState<string | null>(null)
   const [selectedLocation, setLocationId] = useState<string | null>(null)

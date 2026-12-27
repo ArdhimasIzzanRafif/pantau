@@ -2,9 +2,7 @@
 
 import { PeriodSources, ReceiptPhotoSource, ShiftSource } from "@/components/history-sources"
 
-import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
-
-import { useFocusedInventoryDisplay } from "@/lib/use-focused-inventory-display"
+import { useFocusedInventoryDisplay, useFocusedInventoryPeriod } from "@/lib/use-focused-inventory-display"
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
@@ -274,7 +272,7 @@ export default function AuditPage() {
   const [opnames,   setOpnames]   = useState<Opname[]>([])
   const [receipts,  setReceipts]  = useState<GoodsReceipt[]>([])
 
-  const shiftDefaults = focusedInventory ? FOCUSED_INVENTORY_PERIOD : null
+  const shiftDefaults = useFocusedInventoryPeriod()
   const [selectedShiftFrom, setShiftFrom] = useState<string | null>(null)
   const [selectedShiftTo, setShiftTo] = useState<string | null>(null)
   const [selectedShiftLocation, setShiftLocation] = useState<string | null>(null)

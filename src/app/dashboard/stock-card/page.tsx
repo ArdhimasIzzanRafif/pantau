@@ -1,8 +1,7 @@
 "use client"
 
-import { FOCUSED_INVENTORY_PERIOD } from "@/lib/focused-inventory-account"
 
-import { useFocusedInventoryDisplay, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
+import { useFocusedInventoryDisplay, useFocusedInventoryPeriod, isHiddenInventoryPage } from "@/lib/use-focused-inventory-display"
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Pagination } from "@/components/ui/pagination"
@@ -145,7 +144,7 @@ function StockCardContent() {
   const [items, setItems] = useState<Item[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [itemId, setItemId] = useState(searchParams.get("itemId") ?? "")
-  const defaults = focusedInventory ? FOCUSED_INVENTORY_PERIOD : null
+  const defaults = useFocusedInventoryPeriod()
   const [selectedLocation, setLocationId] = useState(searchParams.get("locationId"))
   const [selectedFrom, setFrom] = useState(searchParams.get("from"))
   const [selectedTo, setTo] = useState(searchParams.get("to"))

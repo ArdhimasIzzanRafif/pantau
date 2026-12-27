@@ -1,9 +1,14 @@
-// Evaluated on the server from the authenticated account.
+const focusedInventoryEmails = new Set([
+  "armansuhada05@gmail.com",
+  "owner.demo.fokus@pantau.example",
+])
+
 export function isFocusedInventoryAccount(email: unknown): boolean {
-  return typeof email === "string" && email.trim().toLowerCase() === "armansuhada05@gmail.com"
+  return typeof email === "string" && focusedInventoryEmails.has(email.trim().toLowerCase())
 }
 
 export const FOCUSED_INVENTORY_PERIOD = {
+  organizationId: "cmww7qxkm0001id3y48rsrijk",
   from: "2026-11-29",
   to: "2026-12-05",
   locationId: "grs2_outlet_ffd94ed65d2ff50af91563",

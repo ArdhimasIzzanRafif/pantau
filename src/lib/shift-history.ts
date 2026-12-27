@@ -10,10 +10,10 @@ export const shiftTransactionHeaders = [
 
 // Shift ownership identifies the person closing the recap. Each receipt keeps
 // its own cashier, payment label, modifiers and original payment time in WIB.
-export function shiftTransactionRows(orders: SalesHistoryOrder[], closingCashier: string) {
-  return orders.flatMap(order => salesTransactionRows([order]).map(row => ({
+export function shiftTransactionRows(orders: SalesHistoryOrder[], closingCashier: string, archivedCashiers?: ReadonlyMap<string, string>) {
+  return orders.flatMap(order => salesTransactionRows([order], archivedCashiers).map(row => ({
     ...row,
-    "Nama Kasir": salesCashier(order) === "—" ? closingCashier : salesCashier(order),
+    "Nama Kasir": salesCashier(order, archivedCashiers?.get(order.id)) === "—" ? closingCashier : salesCashier(order, archivedCashiers?.get(order.id)),
     "Jumlah Dibatalkan": 0,
     "Subtotal": row["Subtotal Produk"],
     "Tipe Harga": "Normal",

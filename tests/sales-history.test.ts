@@ -54,6 +54,8 @@ test("date display stays WIB across UTC day boundaries and source labels have sa
   assert.deepEqual(salesDateTime(new Date("2026-12-05T16:59:59Z")), { date: "05-12-2026", time: "23:59:59" })
   assert.deepEqual(salesDateTime(new Date("2026-12-05T17:00:00Z")), { date: "06-12-2026", time: "00:00:00" })
   assert.equal(salesCashier({ cashier: null, notes: null }), "—")
+  assert.equal(salesCashier({ cashier: null, notes: null }, "Kasir 3"), "Kasir")
+  assert.equal(salesCashier({ cashier: { name: "Kasir outlet", email: "cashier@example.test" }, notes: null }, "Kasir 3"), "Kasir outlet")
   assert.equal(salesPaymentMethod({ method: "CASH", note: null }), "TUNAI")
 })
 

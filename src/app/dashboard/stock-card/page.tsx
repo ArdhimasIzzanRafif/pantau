@@ -343,7 +343,7 @@ function StockCardContent() {
                         {movement.createdBy ? (
                           <>
                             <div className="font-medium text-slate-700">{movement.createdBy.name || movement.createdBy.email.split("@")[0]}</div>
-                            {movement.createdBy.role && <div className="text-slate-400">{getRoleName(movement.createdBy.role)}</div>}
+                            {movement.createdBy.role && movement.createdBy.name !== getRoleName(movement.createdBy.role) && <div className="text-slate-400">{getRoleName(movement.createdBy.role)}</div>}
                           </>
                         ) : (
                           // Pergerakan dari pesanan QR pelanggan dan data awal
@@ -402,7 +402,7 @@ function StockCardContent() {
                           </div>
                           <div className="flex min-w-0 items-start gap-3 px-3.5 py-3">
                             <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                            <div className="min-w-0"><div className="text-[11px] leading-4 text-slate-400">Dicatat oleh</div><div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="truncate font-semibold leading-4 text-slate-700">{actorName}</span><span className="truncate text-[10px] leading-4 text-slate-400">{movement.createdBy?.role ? getRoleName(movement.createdBy.role) : "Sistem"}</span></div></div>
+                            <div className="min-w-0"><div className="text-[11px] leading-4 text-slate-400">Dicatat oleh</div><div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="truncate font-semibold leading-4 text-slate-700">{actorName}</span>{movement.createdBy?.role && actorName !== getRoleName(movement.createdBy.role) && <span className="truncate text-[10px] leading-4 text-slate-400">{getRoleName(movement.createdBy.role)}</span>}</div></div>
                           </div>
                         </div>
 

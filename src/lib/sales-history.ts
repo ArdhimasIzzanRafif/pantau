@@ -42,8 +42,8 @@ export function sourceCashierName(notes: string | null) {
   return notes?.match(/Kasir sumber:\s*([^\n]+?)\.(?:\s|$)/)?.[1]?.trim() || null
 }
 
-export function salesCashier(order: Pick<SalesHistoryOrder, "cashier" | "notes">) {
-  return order.cashier?.name || order.cashier?.email || sourceCashierName(order.notes) || "—"
+export function salesCashier(order: Pick<SalesHistoryOrder, "cashier" | "notes">, archivedCashier?: string) {
+  return order.cashier?.name || order.cashier?.email || sourceCashierName(order.notes) || (archivedCashier ? "Kasir" : "—")
 }
 
 export function salesPaymentMethod(payment: Pick<SalesHistoryOrder["payments"][number], "method" | "note">) {
@@ -60,7 +60,7 @@ export function salesDateTime(date: Date) {
   return { date: `${get("day")}-${get("month")}-${get("year")}`, time: `${get("hour")}:${get("minute")}:${get("second")}` }
 }
 
-export function salesTransactionRows(orders: SalesHistoryOrder[]) {
+export function salesTransactionRows(orders: SalesHistoryOrder[], archivedCashiers?: ReadonlyMap<string, string>) {
   return orders.flatMap(order => {
     const { date, time } = salesDateTime(order.paidAt ?? order.createdAt)
     return order.items.map(item => ({
@@ -68,7 +68,7 @@ export function salesTransactionRows(orders: SalesHistoryOrder[]) {
       "Tanggal": date,
       "Jam": time,
       "Nama Outlet": order.location.name,
-      "Nama Kasir": salesCashier(order),
+      "Nama Kasir": salesCashier(order, archivedCashiers?.get(order.id)),
       "Produk": item.name,
       "Catatan Tambahan": item.notes ?? "",
       "Modifier": item.modifiers.filter(m => Number(m.price) !== 0).map(m => m.optionName.match(/\(([A-Z0-9-]+)\)$/)?.[1] ?? m.optionName).join(", "),

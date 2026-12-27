@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db"
 import { sourceCashierName } from "@/lib/sales-history"
+import { archivedSaleCashiers } from "@/lib/archived-sale-cashiers"
 
 /**
  * Melekatkan pelaku pada baris riwayat. StockMovement dan StockAdjustment
@@ -57,6 +58,7 @@ export async function attachStockMovementActors<T extends {
       select: { id: true, locationId: true, cashierId: true, notes: true },
     }) : [],
   ])
+  const archivedCashiers = await archivedSaleCashiers(organizationId, orders)
   const opnameById = new Map(opnames.map(opname => [opname.id, opname]))
   const orderById = new Map(orders.map(order => [order.id, order]))
   const resolvedRows = rows.map(row => {
@@ -70,7 +72,7 @@ export async function attachStockMovementActors<T extends {
         const order = orderById.get(row.referenceId)
         if (order?.locationId === row.locationId) {
           actorId = order.cashierId
-          importedCashier = sourceCashierName(order.notes)
+          importedCashier = sourceCashierName(order.notes) ?? archivedCashiers.get(order.id) ?? null
         }
       }
     }
@@ -81,7 +83,7 @@ export async function attachStockMovementActors<T extends {
     const { createdBy, importedCashier } = resolvedActors[index]
     return {
       ...row,
-      createdBy: createdBy ?? (importedCashier ? { name: importedCashier, email: "", role: "KASIR" } : null),
+      createdBy: createdBy ?? (importedCashier ? { name: "Kasir", email: "", role: "KASIR" } : null),
     }
   })
 }

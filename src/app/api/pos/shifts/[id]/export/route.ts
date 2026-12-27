@@ -1,3 +1,4 @@
+import { archivedSaleCashiers } from "@/lib/archived-sale-cashiers"
 import { attachReceiptSources } from "@/lib/history-sources"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
@@ -39,7 +40,8 @@ export async function GET(
   })
   if (!shift) return err("Shift tidak ditemukan", 404)
 
-  const rows = shiftTransactionRows(shift.orders, shift.cashier.name ?? shift.cashier.email)
+  const archivedCashiers = await archivedSaleCashiers(user.organizationId, shift.orders)
+  const rows = shiftTransactionRows(shift.orders, shift.cashier.name ?? shift.cashier.email, archivedCashiers)
   const headers = [...shiftTransactionHeaders]
   await attachReceiptSources(user, shift.orders, rows, headers)
   const buf = await createStyledExcelReport({

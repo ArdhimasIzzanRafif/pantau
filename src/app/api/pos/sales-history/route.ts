@@ -1,3 +1,4 @@
+import { archivedSaleCashiers } from "@/lib/archived-sale-cashiers"
 import { attachReceiptSources } from "@/lib/history-sources"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     if (type !== "transaction" && type !== "product") return err("Jenis ekspor tidak valid")
     const orders = await prisma.pOSOrder.findMany({ where, include: salesHistoryInclude, orderBy })
     const transaction = type === "transaction"
-    const rows = transaction ? salesTransactionRows(orders) : salesProductRows(orders)
+    const rows = transaction ? salesTransactionRows(orders, await archivedSaleCashiers(user.organizationId, orders)) : salesProductRows(orders)
     const headers = transaction ? [
       "No. Struk", "Tanggal", "Jam", "Nama Outlet", "Nama Kasir", "Produk", "Catatan Tambahan", "Modifier", "Opsi Tambahan",
       "Jumlah Produk", "Harga Per Produk", "Harga Modifier per Produk", "Diskon Produk", "Subtotal Produk", "Diskon Transaksi", "Pajak Transaksi",
@@ -61,11 +62,12 @@ export async function GET(req: NextRequest) {
   const pages = Math.max(1, Math.ceil(total / take))
   const page = Math.min(requestedPage, pages)
   const orders = await prisma.pOSOrder.findMany({ where, include: salesHistoryInclude, orderBy, skip: (page - 1) * take, take })
+  const archivedCashiers = await archivedSaleCashiers(user.organizationId, orders)
   return ok({
     items: orders.map(order => ({
       id: order.id, orderNumber: order.orderNumber, platformOrderNumber: order.platformOrderNumber,
       paidAt: order.paidAt, createdAt: order.createdAt,
-      location: order.location, cashierName: salesCashier(order), shiftId: order.shiftId,
+      location: order.location, cashierName: salesCashier(order, archivedCashiers.get(order.id)), shiftId: order.shiftId,
       subtotal: order.subtotal, discountAmount: order.discountAmount, taxAmount: order.taxAmount, total: order.total,
       items: order.items.map(item => ({ id: item.id, name: item.name, qty: item.qty, price: item.price, subtotal: item.subtotal, notes: item.notes,
         modifiers: item.modifiers.map(m => `${m.groupName}: ${m.optionName}`) })),

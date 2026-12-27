@@ -3,6 +3,7 @@ import { PaymentMethod } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
+import { nextPosReceiptNumber } from "@/lib/pos-receipt-number"
 import { asOrderError, deductOrderStock } from "@/lib/pos-orders"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { guestBillKey } from "@/lib/guest-bill"
@@ -67,10 +68,12 @@ export async function POST(req: NextRequest) {
       }
 
       for (const order of orders) {
+        const orderNumber = await nextPosReceiptNumber(tx, user.organizationId, locationId, order.orderNumber)
         const claimed = await tx.pOSOrder.updateMany({
           where: { id: order.id, organizationId: user.organizationId, status: { in: ["OPEN", "HELD"] } },
           data: {
             status: "PAID",
+            ...(orderNumber !== order.orderNumber && { orderNumber }),
             paidAt: now,
             cashierId: user.id,
             ...(resolvedShiftId && !order.shiftId ? { shiftId: resolvedShiftId } : {}),
@@ -80,7 +83,7 @@ export async function POST(req: NextRequest) {
         const cogs = await deductOrderStock(tx, {
           organizationId: user.organizationId,
           orderId: order.id,
-          orderNumber: order.orderNumber,
+          orderNumber,
           locationId,
           createdById: user.id,
         })

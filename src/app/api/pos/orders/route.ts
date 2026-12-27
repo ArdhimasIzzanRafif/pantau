@@ -3,6 +3,7 @@ import { OrderType, PaymentMethod } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
+import { nextPosReceiptNumber } from "@/lib/pos-receipt-number"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
 import { historyDateRange } from "@/lib/sales-history"
@@ -105,12 +106,6 @@ export async function POST(req: NextRequest) {
     where: { id: locationId, organizationId: user.organizationId },
   })
   if (!location) return err("Lokasi tidak ditemukan", 404)
-  const today = new Date()
-  const dateStr =
-    today.getFullYear().toString() +
-    String(today.getMonth() + 1).padStart(2, "0") +
-    String(today.getDate()).padStart(2, "0")
-
   try {
     const requestIdentity = shouldHold ? null : paymentRequestIdentity(req.headers.get("Idempotency-Key"), body, user.organizationId)
     const order = await prisma.$transaction(async (tx) => {
@@ -150,17 +145,9 @@ export async function POST(req: NextRequest) {
         if (!activeShift) throw new Error("SHIFT_INVALID")
       }
 
-      let orderNumber: string
-      if (shouldHold) {
-        orderNumber = `HOLD-${Date.now().toString().slice(-6)}`
-      } else {
-        const { orderCounter } = await tx.organization.update({
-          where: { id: user.organizationId },
-          data: { orderCounter: { increment: 1 } },
-          select: { orderCounter: true },
-        })
-        orderNumber = `ORD-${dateStr}-${String(orderCounter).padStart(4, "0")}`
-      }
+      const orderNumber = shouldHold
+        ? `HOLD-${Date.now().toString().slice(-6)}`
+        : await nextPosReceiptNumber(tx, user.organizationId, locationId)
 
       const newOrder = await tx.pOSOrder.create({
         data: {

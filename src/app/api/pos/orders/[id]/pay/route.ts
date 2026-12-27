@@ -3,6 +3,7 @@ import { PaymentMethod } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
 import { canAccessLocation } from "@/lib/location-access"
+import { nextPosReceiptNumber } from "@/lib/pos-receipt-number"
 import { asOrderError, deductOrderStock } from "@/lib/pos-orders"
 import { getPosCooldown, lockStockFlowLocation, OpnameQuietPeriodError } from "@/lib/opname-lock"
 import { POS_TRANSACTION_OPTIONS, isStockTransactionTimeout } from "@/lib/stock-transaction"
@@ -40,12 +41,6 @@ export async function POST(
   // QR orders (OPEN, no shiftId) need a shift assigned at payment time
   const resolvedShiftId = held.shiftId ?? bodyShiftId ?? null
 
-  const today = new Date()
-  const dateStr =
-    today.getFullYear().toString() +
-    String(today.getMonth() + 1).padStart(2, "0") +
-    String(today.getDate()).padStart(2, "0")
-
   try {
     const order = await prisma.$transaction(async (tx) => {
       const locationExists = await lockStockFlowLocation(tx, user.organizationId, held.locationId)
@@ -63,13 +58,7 @@ export async function POST(
         if (!shift) throw new Error("SHIFT_INVALID")
       }
 
-      const { orderCounter } = await tx.organization.update({
-        where: { id: user.organizationId },
-        data: { orderCounter: { increment: 1 } },
-        select: { orderCounter: true },
-      })
-
-      const orderNumber = `ORD-${dateStr}-${String(orderCounter).padStart(4, "0")}`
+      const orderNumber = await nextPosReceiptNumber(tx, user.organizationId, held.locationId)
       const total = Number(held.total)
       const method = payment.method as PaymentMethod
       const tendered = method === "CASH" ? Number(payment.amount) : total

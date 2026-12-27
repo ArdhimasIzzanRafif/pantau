@@ -328,6 +328,8 @@ export default function POSPage() {
   const cartRef = useRef<CartItem[]>([])
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN")
   const [tableNumber, setTableNumber] = useState("")
+  const [receiptCustomerName, setReceiptCustomerName] = useState("")
+  const heldReceiptNames = useRef(new Map<string, string>())
   const [discount, setDiscount] = useState({ type: "PERCENT" as "PERCENT" | "AMOUNT", value: 0, label: "", ruleId: null as string | null })
   const [taxPercent] = useState(0)
   const [cartNoteId, setCartNoteId] = useState<string | null>(null)
@@ -358,7 +360,7 @@ export default function POSPage() {
   const [qrisPayload, setQrisPayload] = useState<string | null>(null)
 
   const [showReceipt, setShowReceipt] = useState(false)
-  const [lastOrder, setLastOrder] = useState<Order | null>(null)
+  const [lastOrder, setLastOrder] = useState<(Order & { receiptCustomerName: string }) | null>(null)
 
   const receiptPrinter = useReceiptPrinter()
   const { printer, busy: printerBusy, stage: printerStage, error: printerError, notice: printerNotice } = receiptPrinter
@@ -938,6 +940,11 @@ export default function POSPage() {
         }),
       })
       if (res.ok) {
+        const name = receiptCustomerName.trim()
+        if (name) {
+          const order: Pick<Order, "id"> | null = await res.json().catch(() => null)
+          if (order?.id) heldReceiptNames.current.set(order.id, name)
+        }
         resetOrder()
         await fetchHeldOrders()
         setHoldToast("Order ditahan ✓ — klik badge untuk melanjutkan")
@@ -995,6 +1002,7 @@ export default function POSPage() {
           }),
         })
         if (res.ok) {
+          for (const id of batchHeldIds) heldReceiptNames.current.delete(id)
           setShowPaymentModal(false)
           resetOrder()
           fetchHeldOrders()
@@ -1046,9 +1054,10 @@ export default function POSPage() {
       })
 
       if (res.ok) {
-        const order = await res.json()
+        const order: Order = await res.json()
         paymentRequest.current = null
-        setLastOrder(order)
+        setLastOrder({ ...order, receiptCustomerName: receiptCustomerName.trim() })
+        if (heldOrderId) heldReceiptNames.current.delete(heldOrderId)
         setShowPaymentModal(false)
         setShowReceipt(true)
         setHeldOrderId(null)
@@ -1087,6 +1096,7 @@ export default function POSPage() {
         ...(lastOrder.paidAt ? [`Waktu: ${new Date(lastOrder.paidAt).toLocaleString("id-ID")}`] : []),
         ...(lastOrder.cashier?.name ? [`Kasir: ${lastOrder.cashier.name}`] : []),
         ...(lastOrder.tableNumber ? [`Meja: ${lastOrder.tableNumber}`] : []),
+        ...(lastOrder.receiptCustomerName ? [`Pelanggan: ${lastOrder.receiptCustomerName}`] : []),
         `--------------------------------`,
         ...lastOrder.items.flatMap((i) => [
           formatReceiptLine(`${i.qty}x ${i.name}`, formatRp(i.subtotal)),
@@ -1135,6 +1145,7 @@ export default function POSPage() {
     paymentRequest.current = null
     setCart([])
     setTableNumber("")
+    setReceiptCustomerName("")
     setTableErr(false)
     setDiscount({ type: "PERCENT", value: 0, label: "", ruleId: null })
     setPaymentMethod("CASH")
@@ -2003,6 +2014,16 @@ export default function POSPage() {
                 {tableErr && <p className="text-xs text-red-500 mt-1 ml-1">Nomor meja wajib diisi</p>}
               </div>
             )}
+            <input
+              type="text"
+              aria-label="Nama pelanggan untuk struk"
+              placeholder="Nama pelanggan (opsional)"
+              autoComplete="off"
+              maxLength={100}
+              value={receiptCustomerName}
+              onChange={(event) => setReceiptCustomerName(event.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
 
           {/* Hanya daftar item dan pengaturan diskon yang bergulir. Ringkasan
@@ -2803,6 +2824,7 @@ export default function POSPage() {
             modifiers: (i.modifiers ?? []).map(m => ({ groupId: "", groupName: m.groupName, optionId: "", optionName: m.optionName, price: m.price })),
           })))
           setHeldOrderId(held.id)
+          setReceiptCustomerName(heldReceiptNames.current.get(held.id) ?? "")
           setBatchHeldIds([])
           setHeldPayTotal(Number(held.total))
           if (held.tableNumber) setTableNumber(held.tableNumber)
@@ -2830,6 +2852,7 @@ export default function POSPage() {
           setCart(merged)
           setHeldOrderId(null)
           setBatchHeldIds(orders.map(o => o.id))
+          setReceiptCustomerName("")
           setHeldPayTotal(orders.reduce((s, o) => s + Number(o.total), 0))
           if (orders[0].tableNumber) setTableNumber(orders[0].tableNumber)
           setPaymentMethod("CASH")
@@ -2839,9 +2862,10 @@ export default function POSPage() {
         }
 
         async function batalkanOrders(orders: HeldOrder[]) {
-          await Promise.all(orders.map(o =>
-            fetch(`/api/pos/orders/${o.id}/pay`, { method: "DELETE" })
-          ))
+          await Promise.all(orders.map(async order => {
+            const response = await fetch(`/api/pos/orders/${order.id}/pay`, { method: "DELETE" })
+            if (response.ok) heldReceiptNames.current.delete(order.id)
+          }))
           fetchHeldOrders()
         }
 
@@ -2954,10 +2978,7 @@ export default function POSPage() {
                         </div>
                         <div className="flex gap-2">
                           <button
-                            onClick={async () => {
-                              await fetch(`/api/pos/orders/${held.id}/pay`, { method: "DELETE" })
-                              fetchHeldOrders()
-                            }}
+                            onClick={() => batalkanOrders([held])}
                             className="flex items-center gap-1 px-3 py-1.5 text-xs text-red-500 border border-red-200 hover:bg-red-50 rounded-lg font-medium transition-colors"
                           >
                             <Trash2 className="w-3 h-3" /> Batalkan
@@ -3201,6 +3222,7 @@ export default function POSPage() {
                   <div>{lastOrder.paidAt ? new Date(lastOrder.paidAt).toLocaleString("id-ID") : ""}</div>
                   {lastOrder.cashier?.name && <div>Kasir: {lastOrder.cashier.name}</div>}
                   {lastOrder.tableNumber && <div>Meja: {lastOrder.tableNumber}</div>}
+                  {lastOrder.receiptCustomerName && <div className="break-words">Pelanggan: {lastOrder.receiptCustomerName}</div>}
                 </div>
 
                 <div className="border-t border-dashed border-slate-300 my-3" />

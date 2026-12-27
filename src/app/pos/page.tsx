@@ -2003,7 +2003,7 @@ export default function POSPage() {
             <input
               type="text"
               aria-label="Nama pelanggan untuk struk"
-              placeholder="Nama pelanggan (opsional)"
+              placeholder="Nama pelanggan"
               autoComplete="off"
               maxLength={100}
               value={receiptCustomerName}

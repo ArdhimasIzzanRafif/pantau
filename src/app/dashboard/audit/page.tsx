@@ -311,7 +311,6 @@ export default function AuditPage() {
   const [grFrom,        setGrFrom]        = useState("")
   const [grTo,          setGrTo]          = useState("")
   const [grLocation,    setGrLocation]    = useState("")
-  const [grDownloading, setGrDownloading] = useState(false)
 
   const visibleTabs = TABS.filter((item) => (isOwner || item.key !== "shift")
     && (!focusedInventory || item.key !== "transfer"))
@@ -393,26 +392,6 @@ export default function AuditPage() {
       fetch("/api/locations").then((r) => r.ok ? r.json() : []).then(setExportLocations)
     }
   }, [exportLocations.length])
-
-  async function exportGoodsReceipt() {
-    setGrDownloading(true)
-    const p = new URLSearchParams({ format: "xlsx", history: "1" })
-    if (grFrom)     p.set("from",       grFrom)
-    if (grTo)       p.set("to",         grTo)
-    if (grLocation) p.set("locationId", grLocation)
-    try {
-      const exportRes = await fetch(`/api/goods-receipts?${p}`)
-      if (!exportRes.ok) return
-      const url = URL.createObjectURL(await exportRes.blob())
-      const anchor = document.createElement("a")
-      anchor.href = url
-      anchor.download = `barang-masuk-${new Date().toISOString().slice(0, 10)}.xlsx`
-      anchor.click()
-      URL.revokeObjectURL(url)
-    } finally {
-      setGrDownloading(false)
-    }
-  }
 
   async function exportSales(type: SalesExport) {
     setSalesDownloading(type)
@@ -508,25 +487,15 @@ export default function AuditPage() {
         />
       )}
 
-      {/* Barang Masuk: filter + ekspor */}
       {activeTab === "barang_masuk" && (
-        <>
-          <FilterBar
-            key={"gr-" + grFrom + "-" + grTo}
-            locationLabel="Lokasi" locationPlaceholder="Semua Lokasi"
-            location={grLocation} onLocation={setGrLocation} locations={exportLocations}
-            from={grFrom} onFrom={setGrFrom} to={grTo} onTo={setGrTo}
-            onReset={() => { setGrFrom(""); setGrTo(""); setGrLocation("") }}
-            count={totals.barang_masuk ?? 0}
-          />
-          <ExportCard
-            title="Detail Barang Masuk"
-            desc={focusedInventory ? "Rincian penerimaan barang — lokasi, item, jumlah, dan harga beli" : "Rincian setiap penerimaan barang dari supplier — lokasi, item, jumlah, dan harga beli"}
-            onDownload={exportGoodsReceipt}
-            downloading={grDownloading}
-            disabled={grDownloading || (totals.barang_masuk ?? 0) === 0}
-          />
-        </>
+        <FilterBar
+          key={"gr-" + grFrom + "-" + grTo}
+          locationLabel="Lokasi" locationPlaceholder="Semua Lokasi"
+          location={grLocation} onLocation={setGrLocation} locations={exportLocations}
+          from={grFrom} onFrom={setGrFrom} to={grTo} onTo={setGrTo}
+          onReset={() => { setGrFrom(""); setGrTo(""); setGrLocation("") }}
+          count={totals.barang_masuk ?? 0}
+        />
       )}
 
       {activeTab === "shift" && (

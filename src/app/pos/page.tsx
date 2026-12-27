@@ -2000,6 +2000,16 @@ export default function POSPage() {
               ))}
             </div>
 
+            <input
+              type="text"
+              aria-label="Nama pelanggan untuk struk"
+              placeholder="Nama pelanggan (opsional)"
+              autoComplete="off"
+              maxLength={100}
+              value={receiptCustomerName}
+              onChange={(event) => setReceiptCustomerName(event.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
             {orderType === "DINE_IN" && (
               <div>
                 <input
@@ -2014,16 +2024,6 @@ export default function POSPage() {
                 {tableErr && <p className="text-xs text-red-500 mt-1 ml-1">Nomor meja wajib diisi</p>}
               </div>
             )}
-            <input
-              type="text"
-              aria-label="Nama pelanggan untuk struk"
-              placeholder="Nama pelanggan (opsional)"
-              autoComplete="off"
-              maxLength={100}
-              value={receiptCustomerName}
-              onChange={(event) => setReceiptCustomerName(event.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
           </div>
 
           {/* Hanya daftar item dan pengaturan diskon yang bergulir. Ringkasan

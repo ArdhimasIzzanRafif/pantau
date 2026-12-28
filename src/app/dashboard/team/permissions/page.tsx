@@ -24,6 +24,13 @@ export default function PermissionsPage() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState("")
   const hasUnsavedChanges = !areOrgPermissionsEqual(draftPerms, savedPerms)
+  const roles = ROLES.map((role) => {
+    const permissions = draftPerms[role.key] ?? {}
+    const visibleFeatures = ROLE_FEATURES[role.key].filter((key) => !focusedInventory || !isHiddenInventoryPage(FEATURES[key].href))
+    const activeFeatureCount = visibleFeatures.filter((key) => !!permissions[key]).length
+    return { role, permissions, visibleFeatures, activeFeatureCount }
+  })
+  const canSave = !saving && hasUnsavedChanges && roles.every(({ activeFeatureCount }) => activeFeatureCount > 0)
 
   useEffect(() => {
     fetch("/api/permissions", { cache: "no-store" })
@@ -93,12 +100,8 @@ export default function PermissionsPage() {
     setError("")
   }
 
-  function isValid() {
-    return ROLES.every((r) => Object.keys(draftPerms[r.key] ?? {}).length >= 1)
-  }
-
   async function save() {
-    if (!isValid() || !hasUnsavedChanges || saving) return
+    if (!canSave) return
     setSaving(true)
     setError("")
     const submitted = normalizeOrgPermissions(draftPerms)
@@ -162,7 +165,7 @@ export default function PermissionsPage() {
           <button
             type="button"
             onClick={save}
-            disabled={saving || !hasUnsavedChanges || !isValid()}
+            disabled={!canSave}
             className="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm shadow-blue-200 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:flex-none"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
@@ -184,18 +187,15 @@ export default function PermissionsPage() {
       )}
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      {ROLES.map((role) => {
-        const rp = draftPerms[role.key] ?? {}
-        const visibleFeatures = ROLE_FEATURES[role.key].filter((key) => !focusedInventory || !isHiddenInventoryPage(FEATURES[key].href))
-        const count = visibleFeatures.filter((feature) => !!rp[feature]).length
+      {roles.map(({ role, permissions, visibleFeatures, activeFeatureCount }) => {
         return (
           <div key={role.key} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
             {/* Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${role.color}`}>{role.label}</span>
-                <span className="text-xs text-slate-400">{count} fitur aktif</span>
-                {count === 0 && (
+                <span className="text-xs text-slate-400">{activeFeatureCount} fitur aktif</span>
+                {activeFeatureCount === 0 && (
                   <span className="flex items-center gap-1 text-xs text-red-500 font-medium">
                     <Info className="w-3.5 h-3.5" /> Minimal 1 fitur harus dipilih
                   </span>
@@ -211,7 +211,7 @@ export default function PermissionsPage() {
             <div className="divide-y divide-slate-50">
               {visibleFeatures.map((key) => {
                 const feat = FEATURES[key]
-                const enabled = !!rp[key]
+                const enabled = !!permissions[key]
                 const isDefault = !!ROLE_DEFAULTS[role.key]?.[key]
                 return (
                   <div key={key} className={`px-6 py-3.5 flex items-center gap-4 transition-colors ${enabled ? "bg-white" : "bg-slate-50/50"}`}>
@@ -258,7 +258,7 @@ export default function PermissionsPage() {
                         {(["VIEW", "EDIT"] as AccessLevel[]).map((lvl) => (
                           <button key={lvl} type="button" onClick={() => setAccess(role.key, key, lvl)} disabled={saving}
                             className={`text-xs font-semibold px-3 py-1.5 rounded-md transition-colors ${
-                              rp[key] === lvl ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
+                              permissions[key] === lvl ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
                             }`}>
                             {lvl === "VIEW" ? "Lihat" : "Edit"}
                           </button>

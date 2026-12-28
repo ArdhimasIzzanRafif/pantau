@@ -46,16 +46,16 @@ function Timeline({ p }: { p: PurchaseSource }) {
     <summary className="cursor-pointer font-semibold text-blue-900">#{p.code} · {p.name} {number(p.qty)} {p.unit} · Balasan skenario {time(p.reply)} WIB</summary>
     <div className="mt-2 overflow-x-auto">
       <table className="w-full whitespace-nowrap text-left tabular-nums">
-        <thead><tr><th className="pr-4">Tahap (WIB)</th><th className="pr-4">Skenario Pantau</th><th>Catatan asli dari cadangan</th></tr></thead>
+        <thead><tr><th className="pr-4">Tahap (WIB)</th><th>Linimasa skenario Pantau</th></tr></thead>
         <tbody>{[
-          ["Pesanan",p.ordered,null], ["WA dikirim",p.sent,p.actualSent],
-          ["WA sampai",p.delivered,p.actualDelivered], ["Balasan masuk",p.reply,p.actualReply], ["Barang masuk",p.received,null],
-        ].map(([label,scenario,actual]) => <tr key={label} className="border-t border-blue-100">
-          <td className="pr-4 py-1">{label}</td><td className="pr-4">{time(scenario!)}</td><td>{actual ? time(actual) : "—"}</td>
+          ["Pesanan",p.ordered], ["WA dikirim",p.sent],
+          ["WA sampai",p.delivered], ["Balasan masuk",p.reply], ["Barang masuk",p.received],
+        ].map(([label,scenario]) => <tr key={label} className="border-t border-blue-100">
+          <td className="pr-4 py-1">{label}</td><td>{time(scenario)}</td>
         </tr>)}</tbody>
       </table>
     </div>
-    <p className="mt-2">Waktu aktual diambil dari catatan pesan sebelum penyesuaian. Tanda — berarti waktu tersebut tidak diperbandingkan.</p>
+    <p className="mt-2">Ini linimasa rekonstruksi di Pantau. Waktu percakapan asli pada layanan WhatsApp tidak diubah.</p>
   </details>
 }
 

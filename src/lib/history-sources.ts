@@ -9,7 +9,7 @@ export type AlertSource = {
 }
 export type PurchaseSource = {
   code: string; name: string; unit: string; qty: number; ordered: string; received: string
-  sent: string; delivered: string; reply: string; actualSent: string; actualDelivered: string; actualReply: string
+  sent: string; delivered: string; reply: string
 }
 export type HistorySources = {
   version: 1; from: string; to: string; revenue: number; cost: number

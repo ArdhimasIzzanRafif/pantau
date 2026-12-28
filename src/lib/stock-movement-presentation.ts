@@ -23,7 +23,7 @@ export function posStockMovementNote(orderNumber: string, includesModifier = fal
   return `Penjualan ${orderNumber} · Pemakaian bahan sesuai resep${includesModifier ? " dan modifier" : ""}`
 }
 
-export function stockMovementPresentation(movement: MovementReference) {
+export function stockMovementPresentation(movement: MovementReference, { hideSourceCodes = false } = {}) {
   const note = movement.note?.trim()
   const id = movement.referenceId
   const shortId = id?.slice(0, 8)
@@ -35,8 +35,16 @@ export function stockMovementPresentation(movement: MovementReference) {
   ))
   // Teks lama selalu menyebut modifier, sehingga tidak membuktikan modifier dipakai.
   const legacyPos = movement.type === "POS_SALE" ? note?.match(/^POS (.+) \(termasuk resep modifier\)$/) : null
-  const text = legacyPos ? posStockMovementNote(legacyPos[1])
+  const description = legacyPos ? posStockMovementNote(legacyPos[1])
     : !note || automaticNote ? DESCRIPTIONS[movement.type] ?? "Pergerakan stok" : movement.note!
+  let text = description
+  if (hideSourceCodes) {
+    if (movement.type === "POS_SALE") {
+      text = text.replace(/\s*·\s*RSP-\d+\b/gi, "")
+    } else if (movement.type === "OPNAME_CORRECTION") {
+      text = text.replace(/\s*Sumber:\s*Penyesuaian baris \d+\.?\s*$/i, "")
+    }
+  }
   let link: { href: string; label: string } | null = null
   if (id) {
     const encodedId = encodeURIComponent(id)

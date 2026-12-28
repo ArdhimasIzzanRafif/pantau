@@ -16,7 +16,7 @@ import { getRoleName, formatNumber } from "@/lib/utils"
 import { stockMovementPresentation } from "@/lib/stock-movement-presentation"
 import { StockBalanceChart } from "./stock-balance-chart"
 
-type Item = { id: string; name: string; sku: string | null; unit: string; isTrackable: boolean }
+type Item = { id: string; name: string; sku: string | null; unit: string; isTrackable: boolean; isActive: boolean }
 type Location = { id: string; name: string }
 type Movement = {
   id: string
@@ -123,7 +123,7 @@ function ExpandableNote({ text, className = "" }: { text: string; className?: st
 
 function MovementNote({ movement, className = "" }: { movement: Movement; className?: string }) {
   const focusedInventory = useFocusedInventoryDisplay()
-  const { text, link } = stockMovementPresentation(movement)
+  const { text, link } = stockMovementPresentation(movement, { hideSourceCodes: focusedInventory })
 
   return (
     <div className={className}>
@@ -212,6 +212,7 @@ function StockCardContent() {
     }
   }
 
+  const selectableItems = focusedInventory ? items.filter((item) => item.isActive) : items
   const selectedUnit = useMemo(() => items.find((item) => item.id === itemId)?.unit ?? "unit", [items, itemId])
   const fmt = formatNumber
 
@@ -233,7 +234,7 @@ function StockCardContent() {
             <span className="relative block">
               <select value={itemId} onChange={(event) => setItemId(event.target.value)} className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15">
                 <option value="">Semua item</option>
-                {items.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sku ? ` · ${item.sku}` : ""}</option>)}
+                {selectableItems.map((item) => <option key={item.id} value={item.id}>{item.name}{!focusedInventory && item.sku ? ` · ${item.sku}` : ""}</option>)}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             </span>
@@ -334,7 +335,7 @@ function StockCardContent() {
                       {!data.item && (
                         <td className="px-4 py-3 text-xs">
                           <div className="font-semibold text-slate-700">{movement.item?.name ?? "—"}</div>
-                          <div className="text-slate-400">{[movement.item?.sku, movement.item?.unit].filter(Boolean).join(" · ")}</div>
+                          <div className="text-slate-400">{[focusedInventory ? null : movement.item?.sku, movement.item?.unit].filter(Boolean).join(" · ")}</div>
                         </td>
                       )}
                       <td className="px-4 py-3 text-xs text-slate-600"><div>{movement.location.name}</div>{!focusedInventory && <div className="font-mono text-slate-400">{movement.batch?.batchNumber ?? "tanpa lot"}</div>}</td>
@@ -387,7 +388,7 @@ function StockCardContent() {
                             {!data.item && (
                               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                 <div className="text-[13px] font-semibold leading-5 text-slate-700">{movement.item?.name ?? "—"}</div>
-                                <div className="truncate text-[11px] leading-4 text-slate-400">{[movement.item?.sku, movement.item?.unit].filter(Boolean).join(" · ") || "Tanpa SKU"}</div>
+                                <div className="truncate text-[11px] leading-4 text-slate-400">{[focusedInventory ? null : movement.item?.sku, movement.item?.unit].filter(Boolean).join(" · ") || (focusedInventory ? "" : "Tanpa SKU")}</div>
                               </div>
                             )}
                             {(movement.note || movement.referenceId) && <MovementNote movement={movement} className={!data.item ? "mt-2 border-t border-slate-200/70 pt-2" : ""} />}

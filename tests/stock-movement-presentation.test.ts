@@ -47,3 +47,15 @@ test("catatan kosong atau berisi ID mentah memakai deskripsi tanpa membuat tauta
     assert.equal(stockMovementPresentation({ type, note: null, referenceId }).link?.label, "Lihat transfer")
   }
 })
+
+test("tampilan inventori fokus menyembunyikan kode resep dan nomor baris koreksi", () => {
+  const movement = { type: "POS_SALE", note: "Penjualan 9F9326120500013530 · Potato Wedges, Regular · RSP-097", referenceId }
+  assert.equal(stockMovementPresentation(movement, { hideSourceCodes: true }).text,
+    "Penjualan 9F9326120500013530 · Potato Wedges, Regular")
+  assert.equal(stockMovementPresentation(movement).text, movement.note)
+  const opname = { type: "OPNAME_CORRECTION", note: "Koreksi sesuai hasil opname. Sumber: Penyesuaian baris 49.", referenceId }
+  const simplified = stockMovementPresentation(opname, { hideSourceCodes: true })
+  assert.equal(simplified.text, "Koreksi sesuai hasil opname.")
+  assert.equal(simplified.link?.label, "Lihat opname")
+  assert.equal(stockMovementPresentation(opname).text, opname.note)
+})

@@ -7,6 +7,7 @@ import { canAccessLocation, getAccessibleLocationIds } from "@/lib/location-acce
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
 import { recordGoodsReceipt, PenerimaanDitolak } from "@/lib/goods-receipt-intake"
+import { createStyledExcelReport } from "@/lib/excel-report"
 import { isStockTransactionTimeout } from "@/lib/stock-transaction"
 
 export async function GET(req: NextRequest) {
@@ -18,7 +19,9 @@ export async function GET(req: NextRequest) {
   const locationId = searchParams.get("locationId")
   const from       = searchParams.get("from")
   const to         = searchParams.get("to")
-  const all        = searchParams.get("all") === "1"
+  // Export butuh seluruh baris yang cocok, bukan hanya halaman yang tampil.
+  const exportExcel = searchParams.get("format") === "xlsx"
+  const all        = exportExcel || searchParams.get("all") === "1"
   const page       = Math.max(1, Number(searchParams.get("page") ?? 1))
   const take       = 30
   // Barang masuk adalah tanggung jawab lokasi. Siapa yang mencatat tidak
@@ -55,6 +58,33 @@ export async function GET(req: NextRequest) {
       ...(all ? {} : { skip: (page - 1) * take, take }),
     }),
   ])
+  if (exportExcel) {
+    const headers = ["Tanggal", "Lokasi", "Supplier", "No. Surat Jalan", "Item", "Satuan Beli", "Qty Beli", "Qty Masuk Stok", "Satuan Stok", "Harga Beli/Unit (Rp)", "Total (Rp)", "Catatan"]
+    const rows = receipts.flatMap((receipt) => receipt.items.map((item) => ({
+      "Tanggal": new Date(receipt.receivedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+      "Lokasi": receipt.location.name,
+      "Supplier": receipt.supplier ?? "—",
+      "No. Surat Jalan": receipt.receiptNumber ?? "—",
+      "Item": item.item.name,
+      "Satuan Beli": item.purchaseUnit,
+      "Qty Beli": Number(item.purchaseQuantity),
+      "Qty Masuk Stok": Number(item.quantity),
+      "Satuan Stok": item.item.unit,
+      "Harga Beli/Unit (Rp)": item.purchaseUnitCost != null ? Number(item.purchaseUnitCost) : "—",
+      "Total (Rp)": item.lineTotal != null ? Number(item.lineTotal) : "—",
+      "Catatan": receipt.notes ?? "",
+    })))
+    const buffer = await createStyledExcelReport({
+      title: "Riwayat Barang Masuk", sheetName: "Barang Masuk", rows, headers,
+      widths: [26, 24, 24, 24, 28, 18, 16, 20, 18, 26, 20, 36],
+      currencyHeaders: ["Harga Beli/Unit (Rp)", "Total (Rp)"],
+    })
+    return new Response(new Uint8Array(buffer), { headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="barang-masuk-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+      "Cache-Control": "no-store",
+    } })
+  }
   return ok({
     items: receipts,
     total,

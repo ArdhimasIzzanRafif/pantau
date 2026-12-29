@@ -77,7 +77,7 @@ function MinimumStockLabel({ item }: { item: Item }) {
   const minimum = configured[0]?.minStock
 
   if (configured.length === 1 && minimum != null) {
-    return <span className="font-medium text-slate-700">{formatInventoryQuantity(minimum)} {item.unit}</span>
+    return <span className="font-medium text-slate-700">{minimum.toLocaleString("id-ID", { maximumFractionDigits: 3 })} {item.unit}</span>
   }
   if (configured.length > 1) {
     return <span className="font-medium text-blue-600">{configured.length} lokasi diatur</span>

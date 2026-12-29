@@ -283,9 +283,10 @@ export default function InventoryPage() {
   }
 
   useEffect(() => {
+    if (focusedInventory) return
     const timeoutId = window.setTimeout(() => { fetchLocations() }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [])
+  }, [focusedInventory])
 
 
   useEffect(() => {
@@ -343,7 +344,7 @@ export default function InventoryPage() {
       isActive: item.isActive,
     })
     const nextLocationMinStocks: Record<string, string> = {}
-    for (const setting of item.locationSettings ?? []) {
+    for (const setting of focusedInventory ? [] : item.locationSettings ?? []) {
       nextLocationMinStocks[setting.locationId] = stockInputFromBase(setting.minStock, item.packSize)
     }
     setLocationMinStocks(nextLocationMinStocks)
@@ -406,7 +407,7 @@ export default function InventoryPage() {
         isActive: form.isActive,
       }
 
-      if (locations.length > 0) {
+      if (!focusedInventory && locations.length > 0) {
         body.locationMinStocks = locations.map((location) => ({
           locationId: location.id,
           minStock: stockInputToBase(locationMinStocks[location.id] ?? "", showPackaging ? form.packSize : ""),
@@ -549,7 +550,7 @@ export default function InventoryPage() {
                     <th className="min-w-28 px-5 py-3.5 text-left text-xs font-semibold text-slate-300">SKU</th>
                     <th className="text-left text-xs font-semibold text-slate-300 px-5 py-3.5">Kategori</th>
                     <th className="text-right text-xs font-semibold text-slate-300 px-5 py-3.5">Harga Pokok</th>
-                    <th className="text-right text-xs font-semibold text-slate-300 px-5 py-3.5">Min Stok</th>
+                    {!focusedInventory && <th className="text-right text-xs font-semibold text-slate-300 px-5 py-3.5">Min Stok</th>}
                     <th className="text-center text-xs font-semibold text-slate-300 px-5 py-3.5">Tracking</th>
                     <th className="text-center text-xs font-semibold text-slate-300 px-5 py-3.5">Status</th>
                     <th className="px-5 py-3.5"></th>
@@ -596,9 +597,11 @@ export default function InventoryPage() {
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right text-xs">
-                        <MinimumStockLabel item={item} />
-                      </td>
+                      {!focusedInventory && (
+                        <td className="px-5 py-3.5 text-right text-xs">
+                          <MinimumStockLabel item={item} />
+                        </td>
+                      )}
                       <td className="px-5 py-3.5 text-center">
                         {item.isTrackable ? (
                           <CheckCircle className="w-4 h-4 text-emerald-500 mx-auto" />
@@ -708,12 +711,14 @@ export default function InventoryPage() {
                           {costLabel ?? (item.isTrackable ? "Belum diisi" : "—")}
                         </dd>
                       </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Minimum Stok</dt>
-                        <dd className="mt-1 text-xs">
-                          <MinimumStockLabel item={item} />
-                        </dd>
-                      </div>
+                      {!focusedInventory && (
+                        <div className="min-w-0">
+                          <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Minimum Stok</dt>
+                          <dd className="mt-1 text-xs">
+                            <MinimumStockLabel item={item} />
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                     <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
                       {item.isTrackable ? (
@@ -1126,7 +1131,7 @@ export default function InventoryPage() {
                   </p>
                 </div>
               </div>
-              {locations.length > 0 && (
+              {!focusedInventory && locations.length > 0 && (
                 <div className="space-y-3 rounded-2xl border border-slate-200 p-3 sm:p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">

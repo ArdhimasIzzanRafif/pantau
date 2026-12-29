@@ -36,7 +36,7 @@ type Location = {
 type LocationSetting = {
   locationId: string
   minStock: number | null
-  location?: Location
+  location?: Location & { isActive: boolean }
 }
 
 type Item = {
@@ -68,6 +68,21 @@ function formatNumberInput(val: string) {
 }
 function parseNumberInput(val: string) {
   return val.replace(/\./g, "").replace(/,/g, "")
+}
+
+function MinimumStockLabel({ item }: { item: Item }) {
+  const configured = item.locationSettings?.filter(
+    (setting) => setting.location?.isActive && setting.minStock != null,
+  ) ?? []
+  const minimum = configured[0]?.minStock
+
+  if (configured.length === 1 && minimum != null) {
+    return <span className="font-medium text-slate-700">{formatInventoryQuantity(minimum)} {item.unit}</span>
+  }
+  if (configured.length > 1) {
+    return <span className="font-medium text-blue-600">{configured.length} lokasi diatur</span>
+  }
+  return <span className="text-slate-400">Belum diatur</span>
 }
 
 function stockInputFromBase(minStock: number | null, packSize: number | null) {
@@ -581,14 +596,8 @@ export default function InventoryPage() {
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right text-slate-700">
-                        {(item.locationSettings?.filter((setting) => setting.minStock != null).length ?? 0) > 0 ? (
-                          <div className="text-xs font-medium text-blue-600">
-                            {item.locationSettings?.filter((setting) => setting.minStock != null).length} lokasi diatur
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">Belum diatur</span>
-                        )}
+                      <td className="px-5 py-3.5 text-right text-xs">
+                        <MinimumStockLabel item={item} />
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         {item.isTrackable ? (
@@ -633,7 +642,6 @@ export default function InventoryPage() {
             </div>
             <div className="divide-y divide-slate-100 xl:hidden">
               {items.map((item) => {
-                const configuredLocations = item.locationSettings?.filter((setting) => setting.minStock != null).length ?? 0
                 const costLabel = item.costPrice != null
                   ? item.packSize && item.packUnit
                     ? `${formatRp(Math.round(item.costPrice * item.packSize))}/${item.packUnit}`
@@ -702,8 +710,8 @@ export default function InventoryPage() {
                       </div>
                       <div className="min-w-0">
                         <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Minimum Stok</dt>
-                        <dd className={`mt-1 text-xs font-medium ${configuredLocations > 0 ? "text-blue-600" : "text-slate-400"}`}>
-                          {configuredLocations > 0 ? `${configuredLocations} lokasi diatur` : "Belum diatur"}
+                        <dd className="mt-1 text-xs">
+                          <MinimumStockLabel item={item} />
                         </dd>
                       </div>
                     </dl>

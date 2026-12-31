@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const locationId = searchParams.get("locationId")
 
-  const [products, balances] = await Promise.all([
+  const [products, balances, minimums] = await Promise.all([
     prisma.inventoryItem.findMany({
       where: { organizationId: user.organizationId, isMenuItem: true, isActive: true },
       include: {
@@ -27,12 +27,24 @@ export async function GET(req: NextRequest) {
           select: { itemId: true, quantity: true },
         })
       : Promise.resolve([]),
+    locationId
+      ? prisma.inventoryLocationSetting.findMany({
+          where: { organizationId: user.organizationId, locationId, minStock: { not: null } },
+          select: { itemId: true, minStock: true },
+        })
+      : Promise.resolve([]),
   ])
 
   const stockMap = new Map((balances as { itemId: string; quantity: unknown }[]).map((b) => [b.itemId, Number(b.quantity)]))
+  const minimumByItem = new Map(minimums.map(({ itemId, minStock }) => [itemId, Number(minStock)]))
+
+  function isAtMinimum(itemId: string) {
+    const minimum = minimumByItem.get(itemId)
+    return minimum !== undefined && (stockMap.get(itemId) ?? 0) <= minimum
+  }
 
   return ok(products.map((p) => {
-    if (!locationId) return { ...p, stockQty: null }
+    if (!locationId) return { ...p, stockQty: null, isLowStock: false }
 
     if (p.recipeItems.length > 0) {
       // Effective stock = min servings across all ingredients (missing record = 0)
@@ -43,10 +55,15 @@ export async function GET(req: NextRequest) {
         effectiveQty = Math.min(effectiveQty, servings)
         return { ...ri, currentStock: ingredientQty }
       })
-      return { ...p, recipeItems: recipeItemsWithStock, stockQty: effectiveQty === Infinity ? 0 : effectiveQty }
+      return {
+        ...p,
+        recipeItems: recipeItemsWithStock,
+        stockQty: effectiveQty === Infinity ? 0 : effectiveQty,
+        isLowStock: p.recipeItems.some((ri) => isAtMinimum(ri.childItemId)),
+      }
     }
 
     // No recipe — treat missing balance as 0
-    return { ...p, stockQty: stockMap.get(p.id) ?? 0 }
+    return { ...p, stockQty: stockMap.get(p.id) ?? 0, isLowStock: isAtMinimum(p.id) }
   }))
 }

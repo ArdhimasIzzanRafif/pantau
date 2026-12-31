@@ -68,6 +68,7 @@ type Product = {
   description: string | null
   imageUrl: string | null
   stockQty: number | null
+  isLowStock: boolean
   isAvailableForQr: boolean
   recipeItems: { childItemId: string; quantity: number; currentStock?: number; childItem: { name: string; unit: string | null } }[]
   modifierGroups: ProductModifierGroup[]
@@ -1841,7 +1842,7 @@ export default function POSPage() {
                   const totalQty = cart.filter((c) => c.productId === product.id).reduce((s, c) => s + c.qty, 0)
                   const catColor = CATEGORY_COLORS[product.category ?? "Lainnya"] ?? "bg-slate-100 text-slate-600"
                   const hasModifiers = product.modifierGroups.length > 0
-                  const lowStock = product.stockQty !== null && product.stockQty <= 0
+                  const lowStock = product.isLowStock
                   return (
                     <button
                       key={product.id}

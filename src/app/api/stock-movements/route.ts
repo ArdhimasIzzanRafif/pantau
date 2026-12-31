@@ -16,6 +16,7 @@ function parseDate(value: string | null, endOfDay = false) {
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
   if (isResponse(user)) return user
+  if (user.role === "SUPERVISOR") return err("Tidak memiliki akses ke Kartu Stok", 403)
 
   const { searchParams } = new URL(req.url)
   const itemId = searchParams.get("itemId")

@@ -8,7 +8,7 @@ import { PrismaPg } from "@prisma/adapter-pg"
 import { Pool } from "pg"
 import { deleteOrganizationData } from "../src/lib/delete-organization"
 
-test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap benar", { timeout: 60_000 }, async () => {
+test("Kartu Stok khusus Owner dengan saldo, paginasi, dan pelaku transaksi yang benar", { timeout: 60_000 }, async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL })
   const db = new PrismaClient({ adapter: new PrismaPg(pool) })
   let organizationId: string | undefined
@@ -104,7 +104,7 @@ test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap be
       )
       assert.equal(rows.get(correction.id)?.createdBy?.role, "SUPERVISOR")
       assert.equal(rows.get(correction.id)?.createdById, null)
-      assert.equal(rows.get(importedSale.id)?.createdBy?.name, "Kasir 3")
+      assert.equal(rows.get(importedSale.id)?.createdBy?.name, "Kasir")
       assert.equal(rows.get(importedSale.id)?.createdBy?.role, "KASIR")
       assert.equal(rows.get(recordedSale.id)?.createdBy?.role, "OWNER")
     }

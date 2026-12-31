@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import type { TransferStatus } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
+import { denyUnlessCanEdit, getFeatureAccess } from "@/lib/feature-access"
 import { canAccessLocation } from "@/lib/location-access"
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
@@ -13,6 +14,9 @@ export async function GET(
 ) {
   const user = await requireAuth()
   if (isResponse(user)) return user
+  if (user.role === "SUPERVISOR" && !(await getFeatureAccess(user, "TRANSFER"))) {
+    return err("Tidak memiliki akses ke Transfer Barang", 403)
+  }
   const { id } = await params
   const historyScope = await getHistoryScope(user, req.nextUrl.searchParams.get("history") === "1", "LOCATION")
   if (!historyScope.allowed) return err("Tidak memiliki akses ke Riwayat", 403)
@@ -63,6 +67,10 @@ export async function PATCH(
 ) {
   const user = await requireAuth()
   if (isResponse(user)) return user
+  if (user.role === "SUPERVISOR") {
+    const forbidden = await denyUnlessCanEdit(user, "TRANSFER")
+    if (forbidden) return forbidden
+  }
   const { id } = await params
   const body = await req.json() as { action?: string }
   if (body.action !== "RETRY_NOTIFICATION") return err("Aksi tidak valid")

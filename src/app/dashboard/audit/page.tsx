@@ -3,6 +3,8 @@
 import { PeriodSources, ReceiptPhotoSource, ShiftSource } from "@/components/history-sources"
 
 import { useFocusedInventoryDisplay, useFocusedInventoryPeriod } from "@/lib/use-focused-inventory-display"
+import { useOrgPermissions } from "@/lib/use-can-edit"
+import { getEffectivePermissions } from "@/lib/permissions"
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
@@ -264,6 +266,9 @@ export default function AuditPage() {
   const { data: session, status: sessionStatus } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role
   const isOwner = role === "OWNER"
+  const orgPermissions = useOrgPermissions()
+  const canViewTransfer = !focusedInventory && (isOwner || (orgPermissions !== null
+    && !!getEffectivePermissions(role ?? "", orgPermissions).TRANSFER))
   const [tab, setTab] = useState("shift")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -313,7 +318,7 @@ export default function AuditPage() {
   const [grDownloadError, setGrDownloadError] = useState("")
 
   const visibleTabs = TABS.filter((item) => (isOwner || item.key !== "shift")
-    && (!focusedInventory || item.key !== "transfer"))
+    && (canViewTransfer || item.key !== "transfer"))
   const activeTab = visibleTabs.some((item) => item.key === tab) ? tab : "opname"
 
   const fetchData = useCallback(async (page = 1) => {

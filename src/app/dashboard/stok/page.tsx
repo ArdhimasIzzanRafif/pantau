@@ -66,7 +66,7 @@ function InfoDikunci({ qty, dikunci, tujuan }: { qty: number; dikunci: number; t
 }
 
 export default function StokPage() {
-  const focusedPeriod = useFocusedInventoryPeriod()
+  const focusedPeriod = useFocusedInventoryPeriod({ includeGresikSupervisor: true })
   const closingDate = focusedPeriod?.to ?? null
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const [loadError, setLoadError] = useState(false)

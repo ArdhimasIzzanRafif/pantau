@@ -2,7 +2,7 @@ import { NextRequest } from "next/server"
 import { TransferStatus, type Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { requireAuth, isResponse, ok, err } from "@/lib/api-helpers"
-import { denyUnlessCanEdit } from "@/lib/feature-access"
+import { denyUnlessCanEdit, getFeatureAccess } from "@/lib/feature-access"
 import { canAccessLocation, getAccessibleLocationIds, isAssignedToLocation } from "@/lib/location-access"
 import { getHistoryScope } from "@/lib/history-scope"
 import { memberJoinedAt } from "@/lib/membership"
@@ -22,6 +22,9 @@ function isTransferStatus(value: string): value is TransferStatus {
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
   if (isResponse(user)) return user
+  if (user.role === "SUPERVISOR" && !(await getFeatureAccess(user, "TRANSFER"))) {
+    return err("Tidak memiliki akses ke Transfer Barang", 403)
+  }
 
   const { searchParams } = new URL(req.url)
   const statusParam = searchParams.get("status")

@@ -155,14 +155,14 @@ class POSShift {
 
 class POSOrder {
   final String id, orderNumber, orderType, status, createdAt;
-  final String? tableNumber, customerName, cashierName;
+  final String? tableNumber, cashierName;
   final double subtotal, discountAmount, total;
   final List<Map<String, dynamic>> items, payments;
 
   POSOrder({
     required this.id, required this.orderNumber, required this.orderType,
     required this.status, required this.createdAt,
-    this.tableNumber, this.customerName, this.cashierName,
+    this.tableNumber, this.cashierName,
     required this.subtotal, required this.discountAmount, required this.total,
     required this.items, required this.payments,
   });
@@ -171,7 +171,7 @@ class POSOrder {
     id: j['id'], orderNumber: j['orderNumber'] ?? '',
     orderType: j['orderType'] ?? 'DINE_IN', status: j['status'] ?? '',
     createdAt: j['createdAt'] ?? '',
-    tableNumber: j['tableNumber'], customerName: j['customerName'],
+    tableNumber: j['tableNumber'],
     cashierName: (j['cashier'] as Map?)?['name'],
     subtotal: _d(j['subtotal'] ?? 0),
     discountAmount: _d(j['discountAmount'] ?? 0),

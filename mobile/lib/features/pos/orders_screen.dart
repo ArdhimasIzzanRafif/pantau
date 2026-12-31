@@ -69,9 +69,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 
   List<POSOrder> get _filtered => _orders.where((o) =>
-    _search.isEmpty ||
-    o.orderNumber.toLowerCase().contains(_search.toLowerCase()) ||
-    (o.customerName?.toLowerCase().contains(_search.toLowerCase()) ?? false)
+    o.orderNumber.toLowerCase().contains(_search.toLowerCase())
   ).toList();
 
   double get _totalSales => _orders.where((o) => o.status == 'PAID').fold(0, (s, o) => s + o.total);
@@ -91,7 +89,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             TextField(
               onChanged: (v) => setState(() => _search = v),
               decoration: InputDecoration(
-                hintText: 'Cari nomor pesanan, nama pelanggan...',
+                hintText: 'Cari nomor pesanan...',
                 prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppTheme.textMuted),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 isDense: true,
@@ -215,13 +213,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               ),
             ]),
             const SizedBox(height: 4),
-            Row(children: [
-              Text(typeLabel, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-              if (o.customerName != null) ...[
-                const Text(' · ', style: TextStyle(color: AppTheme.textMuted)),
-                Flexible(child: Text(o.customerName!, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary), overflow: TextOverflow.ellipsis)),
-              ],
-            ]),
+            Text(typeLabel, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
             const SizedBox(height: 4),
             Text(
               o.items.take(2).map((i) => '${i['name']} ×${i['qty']}').join(', ') + (o.items.length > 2 ? ' +${o.items.length - 2} lagi' : ''),

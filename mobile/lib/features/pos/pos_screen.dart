@@ -79,13 +79,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     } catch (_) {}
   }
 
-  Future<void> _holdCurrentOrder({String? tableNumber, String? customerName}) async {
+  Future<void> _holdCurrentOrder({String? tableNumber}) async {
     if (!_online || _shift == null || _cart.isEmpty) return;
     try {
       await api.post('/api/pos/orders', data: {
         'locationId': _shift!.locationId, 'shiftId': _shift!.id,
         'orderType': 'DINE_IN',
-        'tableNumber': tableNumber, 'customerName': customerName,
+        'tableNumber': tableNumber,
         'items': _cart.map((c) => {
           'menuItemId': c.menuItem.id, 'name': c.menuItem.name,
           'price': c.menuItem.price, 'qty': c.quantity,
@@ -373,7 +373,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   Future<Map<String, dynamic>?> _submitOrder({
     required String paymentMethod, required double paymentAmount,
-    required String orderType, String? tableNumber, String? customerName,
+    required String orderType, String? tableNumber,
     String? discountType, double discountValue = 0, String? discountLabel,
     String? platformOrderNumber,
   }) async {
@@ -403,7 +403,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           'locationId': locationId, 'shiftId': _shift!.id,
           'orderType': orderType,
           'tableNumber': orderType == 'DINE_IN' ? tableNumber : null,
-          'customerName': (customerName?.isNotEmpty == true) ? customerName : null,
           'items': items,
           'discountType': discountType?.isNotEmpty == true ? discountType : null,
           'discountValue': discountValue,
@@ -1022,7 +1021,7 @@ class _PaymentSheet extends StatefulWidget {
   final List<DiscountRule> discountRules;
   final Future<Map<String, dynamic>?> Function({
     required String paymentMethod, required double paymentAmount,
-    required String orderType, String? tableNumber, String? customerName,
+    required String orderType, String? tableNumber,
     String? discountType, double discountValue, String? discountLabel,
     String? platformOrderNumber,
   }) onConfirm;
@@ -1096,7 +1095,6 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         paymentAmount: _isDeliveryPlatform || _method == 'QRIS' ? _finalTotal : _cash,
         orderType: _orderType,
         tableNumber: tableNum,
-        customerName: custName,
         discountType: _showDiscount && discV > 0 ? _discType : null,
         discountValue: _showDiscount ? discV : 0,
         discountLabel: _discLabelCtrl.text.trim().isNotEmpty ? _discLabelCtrl.text.trim() : null,
@@ -1165,7 +1163,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             const SizedBox(height: 10),
             TextField(
               controller: _customerCtrl,
-              decoration: _fldDec('Nama pelanggan (opsional)'),
+              decoration: _fldDec('Nama untuk struk (opsional)'),
               style: const TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 14),
@@ -1669,8 +1667,9 @@ class _HeldOrdersSheet extends StatelessWidget {
                   final held = heldOrders[i];
                   final items = held['items'] as List? ?? [];
                   final total = (num.tryParse(held['total']?.toString() ?? '0') ?? 0).toDouble();
-                  final label = held['customerName'] as String?
-                    ?? (held['tableNumber'] != null ? 'Meja ${held['tableNumber']}' : 'Tanpa Nama');
+                  final label = held['tableNumber'] != null
+                    ? 'Meja ${held['tableNumber']}'
+                    : (held['orderNumber'] as String? ?? 'Pesanan ditahan');
                   final createdAt = held['createdAt'] as String?;
                   final time = createdAt != null
                     ? () {

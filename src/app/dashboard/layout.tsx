@@ -221,7 +221,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         // sehingga menu yang sebenarnya dinonaktifkan sempat terlihat sekilas.
         { label: "Operasional", items: orgPerms === null ? [] : OWNER_NAV[1].items.filter((i) =>
           i.feature && effectivePerms[i.feature as keyof typeof FEATURES]
-          && (role !== "SUPERVISOR" || i.href !== "/dashboard/stock-card")
+          && i.href !== "/dashboard/stock-card"
         ) },
         { label: "Laporan",     items: orgPerms === null ? [] : OWNER_NAV[2].items.filter((i) => i.feature && effectivePerms[i.feature as keyof typeof FEATURES]) },
         { label: "Tim & Akun",  items: role === "KASIR" ? [] : [{ label: "Pengaturan", href: "/dashboard/settings", icon: Settings }] },
@@ -235,9 +235,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const currentFeature = featureForDashboardPath(pathname)
   const teamOwnerOnlyPage = pathname === "/dashboard/team"
     || pathname.startsWith("/dashboard/team/")
-  const supervisorHiddenPage = role === "SUPERVISOR"
-    && (pathname === "/dashboard/stock-card" || pathname.startsWith("/dashboard/stock-card/"))
   const ownerOnlyPage = teamOwnerOnlyPage
+    || pathname === "/dashboard/stock-card"
+    || pathname.startsWith("/dashboard/stock-card/")
     || pathname === "/dashboard/reports/hpp-stock-variance"
     || pathname.startsWith("/dashboard/reports/hpp-stock-variance/")
   const currentPageLoading = sessionStatus === "loading"
@@ -245,7 +245,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const currentPageDenied = sessionStatus === "authenticated" && (
     (focusedInventory && isHiddenInventoryPage(pathname))
     || (role !== "OWNER" && orgPerms !== null
-      && (ownerOnlyPage || supervisorHiddenPage || (!!currentFeature && !effectivePerms[currentFeature])))
+      && (ownerOnlyPage || (!!currentFeature && !effectivePerms[currentFeature])))
   )
   const fallbackPath = allVisible.find((item) => item.feature)?.href
     ?? (role === "KASIR" ? "/pos" : "/dashboard/settings")

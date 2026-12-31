@@ -22,11 +22,17 @@ test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap be
     await db.organizationUser.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } })
     const location = await db.location.create({ data: { organizationId: org.id, name: "Outlet", type: "OUTLET" } })
     const item = await db.inventoryItem.create({ data: { organizationId: org.id, name: "Beef test", unit: "kg" } })
-    const token = await encode({ secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!, salt: "authjs.session-token", token: {
-      id: user.id, email: user.email, organizationId: org.id, role: "OWNER", orgStatus: "ACTIVE", orgPlan: "PRO", identityCheckedAt: Math.floor(Date.now() / 1000),
-    } })
+    const tokenFor = (account: { id: string; email: string }, role: string) => encode({
+      secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET!,
+      salt: "authjs.session-token",
+      token: {
+        id: account.id, email: account.email, organizationId: org.id, role, orgStatus: "ACTIVE", orgPlan: "PRO", identityCheckedAt: Math.floor(Date.now() / 1000),
+      },
+    })
+    const token = await tokenFor(user, "OWNER")
+    const cardUrl = `${process.env.TEST_APP_URL || "http://localhost:3000"}/api/stock-movements?from=2026-11-01&to=2026-11-30&locationId=${location.id}`
     const read = async (extra = "") => {
-      const response = await fetch(`${process.env.TEST_APP_URL || "http://localhost:3000"}/api/stock-movements?from=2026-11-01&to=2026-11-30&locationId=${location.id}${extra}`, { headers: { Cookie: `authjs.session-token=${token}` } })
+      const response = await fetch(`${cardUrl}${extra}`, { headers: { Cookie: `authjs.session-token=${token}` } })
       assert.equal(response.status, 200)
       return response.json()
     }
@@ -55,6 +61,23 @@ test("saldo awal bukan riwayat transaksi; saldo dan paginasi kartu stok tetap be
     const supervisor = await db.user.create({ data: { name: "Supervisor test", email: `supervisor-${marker}@stock-card.invalid` } })
     userIds.push(supervisor.id)
     await db.organizationUser.create({ data: { userId: supervisor.id, organizationId, role: "SUPERVISOR" } })
+    const staff: { account: { id: string; email: string }; role: "SUPERVISOR" | "KASIR" | "ADMIN_GUDANG" }[] = [
+      { account: supervisor, role: "SUPERVISOR" },
+    ]
+    for (const role of ["KASIR", "ADMIN_GUDANG"] as const) {
+      const account = await db.user.create({ data: { email: `${role.toLowerCase()}-${marker}@stock-card.invalid` } })
+      userIds.push(account.id)
+      await db.organizationUser.create({ data: { userId: account.id, organizationId, role } })
+      staff.push({ account, role })
+    }
+    for (const { account, role } of staff) {
+      const staffToken = await tokenFor(account, role)
+      const response = await fetch(`${cardUrl}&itemId=${item.id}`, {
+        headers: { Cookie: `authjs.session-token=${staffToken}` },
+      })
+      assert.equal(response.status, 403, role)
+      assert.deepEqual(await response.json(), { error: "Kartu Stok hanya dapat diakses oleh Owner" })
+    }
     const effectiveAt = new Date("2026-11-20T10:00:00+07:00")
     const opname = await db.stockOpname.create({ data: {
       organizationId, locationId: location.id, periodStart: effectiveAt, periodEnd: effectiveAt,

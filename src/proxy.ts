@@ -76,6 +76,9 @@ export default withAuth((req) => {
     if (role === "KASIR" && pathname.startsWith("/dashboard")) {
       return NextResponse.redirect(new URL("/pos", origin))
     }
+    if (role !== "OWNER" && (pathname === "/dashboard/stock-card" || pathname.startsWith("/dashboard/stock-card/"))) {
+      return NextResponse.redirect(new URL("/dashboard/settings", origin))
+    }
     const NO_DASHBOARD_ROLES = ["ADMIN_GUDANG", "SUPERVISOR"]
     const DASHBOARD_ONLY = ["/dashboard/owner", "/dashboard/admin-gudang", "/dashboard/supervisor"]
     if (NO_DASHBOARD_ROLES.includes(role as string) && DASHBOARD_ONLY.some((p) => pathname.startsWith(p))) {

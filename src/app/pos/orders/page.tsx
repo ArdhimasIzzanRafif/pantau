@@ -32,7 +32,6 @@ type Order = {
   id: string
   orderNumber: string
   orderType: string
-  tableNumber: string | null
   status: string
   subtotal: number
   discountAmount: number
@@ -122,7 +121,6 @@ function POSOrdersContent() {
 
   const filtered = orders.filter((o) =>
     o.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-    (o.tableNumber?.toLowerCase().includes(search.toLowerCase()) ?? false) ||
     o.items.some(item => item.name.toLowerCase().includes(search.toLowerCase()) || (item.modifiers ?? []).some(modifier => modifier.optionName.toLowerCase().includes(search.toLowerCase())))
   )
 
@@ -149,7 +147,7 @@ function POSOrdersContent() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Cari nomor, meja, menu..."
+                placeholder="Cari nomor pesanan, menu..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -260,14 +258,9 @@ function POSOrdersContent() {
                         {new Date(order.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
                       </td>
                       <td className="px-4 py-4 text-center">
-                        <div className="flex flex-col gap-0.5 items-center">
-                          <span className="text-xs text-slate-600">
-                            {order.orderType === "DINE_IN" ? "Dine In" : order.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery"}
-                          </span>
-                          {order.tableNumber && (
-                            <span className="text-xs text-slate-400">{/^meja\b/i.test(order.tableNumber.trim()) ? order.tableNumber : `Meja ${order.tableNumber}`}</span>
-                          )}
-                        </div>
+                        <span className="text-xs text-slate-600">
+                          {order.orderType === "DINE_IN" ? "Dine In" : order.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery"}
+                        </span>
                       </td>
                       <td className="px-4 py-4 text-center text-slate-500 text-xs">
                         <OrderMenuSummary items={order.items} />
@@ -312,7 +305,6 @@ function POSOrdersContent() {
                 </span>
                 <span className="text-slate-500">
                   {detailOrder.orderType === "DINE_IN" ? "Dine In" : detailOrder.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery"}
-                  {detailOrder.tableNumber ? ` · ${/^meja\b/i.test(detailOrder.tableNumber.trim()) ? detailOrder.tableNumber : `Meja ${detailOrder.tableNumber}`}` : ""}
                 </span>
               </div>
               <div className="space-y-2">

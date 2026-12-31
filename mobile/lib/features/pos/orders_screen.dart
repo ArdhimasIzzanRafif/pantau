@@ -71,8 +71,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   List<POSOrder> get _filtered => _orders.where((o) =>
     _search.isEmpty ||
     o.orderNumber.toLowerCase().contains(_search.toLowerCase()) ||
-    (o.customerName?.toLowerCase().contains(_search.toLowerCase()) ?? false) ||
-    (o.tableNumber?.toLowerCase().contains(_search.toLowerCase()) ?? false)
+    (o.customerName?.toLowerCase().contains(_search.toLowerCase()) ?? false)
   ).toList();
 
   double get _totalSales => _orders.where((o) => o.status == 'PAID').fold(0, (s, o) => s + o.total);
@@ -92,7 +91,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             TextField(
               onChanged: (v) => setState(() => _search = v),
               decoration: InputDecoration(
-                hintText: 'Cari nomor, nama pelanggan, meja...',
+                hintText: 'Cari nomor pesanan, nama pelanggan...',
                 prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppTheme.textMuted),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 isDense: true,
@@ -218,10 +217,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             const SizedBox(height: 4),
             Row(children: [
               Text(typeLabel, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-              if (o.tableNumber != null) ...[
-                const Text(' · ', style: TextStyle(color: AppTheme.textMuted)),
-                Text('Meja ${o.tableNumber}', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-              ],
               if (o.customerName != null) ...[
                 const Text(' · ', style: TextStyle(color: AppTheme.textMuted)),
                 Flexible(child: Text(o.customerName!, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary), overflow: TextOverflow.ellipsis)),
@@ -281,7 +276,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               Row(children: [
                 Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(6)), child: Text(statusLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor))),
                 const SizedBox(width: 8),
-                Text(typeLabel + (o.tableNumber != null ? ' · Meja ${o.tableNumber}' : ''), style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                Text(typeLabel, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
               ]),
             ]),
           ),
